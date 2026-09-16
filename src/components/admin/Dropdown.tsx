@@ -169,6 +169,20 @@ export function Select({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [open]);
 
+  // Behave like a native <select> when its form is reset (e.g. a server
+  // action clears the form after a successful submit) — clear the
+  // selection and close any open listbox.
+  useEffect(() => {
+    const form = rootRef.current?.closest("form");
+    if (!form) return;
+    const handleReset = () => {
+      if (!controlled) setInternalValue(defaultValue);
+      setOpen(false);
+    };
+    form.addEventListener("reset", handleReset);
+    return () => form.removeEventListener("reset", handleReset);
+  }, [controlled, defaultValue]);
+
   // Keep the highlighted option in view
   useEffect(() => {
     if (open && listboxRef.current) {

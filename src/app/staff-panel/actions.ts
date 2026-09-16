@@ -413,6 +413,13 @@ export async function deleteAlumniSurveyResponse(id: string) {
   revalidatePath("/staff-panel/alumni-survey");
 }
 
+export async function exportAlumniSurveyData() {
+  await requireAuth();
+  return prisma.alumniSurveyResponse.findMany({
+    orderBy: { createdAt: "desc" },
+  });
+}
+
 // ------------------------------------------------------------------
 // Newsletter subscribers
 // ------------------------------------------------------------------

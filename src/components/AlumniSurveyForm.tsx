@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { Loader2, Send } from "lucide-react";
 import { submitAlumniSurvey, type SurveyActionState } from "@/app/(site)/alumni-survey/actions";
 import { useToast } from "@/components/admin/Toast";
+import { Select } from "@/components/admin/Dropdown";
 
 const initialState: SurveyActionState = { ok: false, message: "" };
 
@@ -38,6 +39,8 @@ export default function AlumniSurveyForm({ programmes }: { programmes: string[] 
   useEffect(() => {
     if (!state.message) return;
     toast(state.message, state.ok ? "success" : "error");
+    // reset() also fires the form's "reset" event, which the custom Select
+    // listens for to clear its selection (see components/admin/Dropdown.tsx).
     if (state.ok) formRef.current?.reset();
   }, [state, toast]);
 
@@ -97,31 +100,23 @@ export default function AlumniSurveyForm({ programmes }: { programmes: string[] 
             <label htmlFor="programme" className={labelClasses}>
               Programme completed <span className="text-gold-600">*</span>
             </label>
-            <select id="programme" name="programme" required defaultValue="" className={inputClasses}>
-              <option value="" disabled>
-                Select programme…
-              </option>
-              {programmes.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
+            <Select
+              name="programme"
+              required
+              placeholder="Select programme…"
+              options={programmes.map((p) => ({ value: p, label: p }))}
+            />
           </div>
           <div>
             <label htmlFor="employmentStatus" className={labelClasses}>
               Current status <span className="text-gold-600">*</span>
             </label>
-            <select id="employmentStatus" name="employmentStatus" required defaultValue="" className={inputClasses}>
-              <option value="" disabled>
-                Select status…
-              </option>
-              {employmentOptions.map((o) => (
-                <option key={o} value={o}>
-                  {o}
-                </option>
-              ))}
-            </select>
+            <Select
+              name="employmentStatus"
+              required
+              placeholder="Select status…"
+              options={employmentOptions.map((o) => ({ value: o, label: o }))}
+            />
           </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -157,47 +152,35 @@ export default function AlumniSurveyForm({ programmes }: { programmes: string[] 
               How well did your programme prepare you for your career?{" "}
               <span className="text-gold-600">*</span>
             </label>
-            <select id="preparationRating" name="preparationRating" required defaultValue="" className={inputClasses}>
-              <option value="" disabled>
-                Rate…
-              </option>
-              {ratingOptions.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
+            <Select
+              name="preparationRating"
+              required
+              placeholder="Rate…"
+              options={ratingOptions}
+            />
           </div>
           <div>
             <label htmlFor="curriculumRating" className={labelClasses}>
               How would you rate the curriculum? <span className="text-gold-600">*</span>
             </label>
-            <select id="curriculumRating" name="curriculumRating" required defaultValue="" className={inputClasses}>
-              <option value="" disabled>
-                Rate…
-              </option>
-              {ratingOptions.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
+            <Select
+              name="curriculumRating"
+              required
+              placeholder="Rate…"
+              options={ratingOptions}
+            />
           </div>
           <div>
             <label htmlFor="recommendRating" className={labelClasses}>
               Would you recommend ITDS to prospective students?{" "}
               <span className="text-gold-600">*</span>
             </label>
-            <select id="recommendRating" name="recommendRating" required defaultValue="" className={inputClasses}>
-              <option value="" disabled>
-                Rate…
-              </option>
-              {ratingOptions.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
+            <Select
+              name="recommendRating"
+              required
+              placeholder="Rate…"
+              options={ratingOptions}
+            />
           </div>
         </div>
         <div>

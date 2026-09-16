@@ -264,25 +264,58 @@ export function Pagination({
   const href = (p: number) =>
     `${basePath}${basePath.includes("?") ? "&" : "?"}page=${p}`;
 
+  // Page numbers with ellipses when the range is large, e.g. 1 … 5 6 7 … 40.
+  const pageItems = (() => {
+    const items: Array<number | "…"> = [];
+    for (let p = 1; p <= totalPages; p++) {
+      if (
+        p === 1 ||
+        p === totalPages ||
+        (p >= page - 1 && p <= page + 1)
+      ) {
+        items.push(p);
+      } else if (items[items.length - 1] !== "…") {
+        items.push("…");
+      }
+    }
+    return items;
+  })();
+
+  const pageButtonClass =
+    "inline-flex min-w-[32px] justify-center rounded-lg border border-forest-200 bg-white px-3 py-1.5 text-xs font-semibold text-forest-800 transition-colors hover:border-forest-400";
+
   return (
-    <nav className="flex items-center justify-between rounded-xl border border-forest-100 bg-white px-5 py-3 text-sm" aria-label="Pagination">
+    <nav className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-forest-100 bg-white px-5 py-3 text-sm" aria-label="Pagination">
       <span className="text-ink-soft">
         Page {page} of {totalPages}
       </span>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         {page > 1 && (
-          <Link
-            href={href(page - 1)}
-            className="rounded-lg border border-forest-200 bg-white px-3 py-1.5 text-xs font-semibold text-forest-800 transition-colors hover:border-forest-400"
-          >
+          <Link href={href(page - 1)} className={pageButtonClass}>
             Previous
           </Link>
         )}
+        {pageItems.map((item, i) =>
+          item === "…" ? (
+            <span key={`ellipsis-${i}`} className="px-1 text-ink-soft">
+              …
+            </span>
+          ) : item === page ? (
+            <span
+              key={item}
+              aria-current="page"
+              className="inline-flex min-w-[32px] justify-center rounded-lg bg-forest-800 px-3 py-1.5 text-xs font-semibold text-white"
+            >
+              {item}
+            </span>
+          ) : (
+            <Link key={item} href={href(item)} className={pageButtonClass}>
+              {item}
+            </Link>
+          )
+        )}
         {page < totalPages && (
-          <Link
-            href={href(page + 1)}
-            className="rounded-lg border border-forest-200 bg-white px-3 py-1.5 text-xs font-semibold text-forest-800 transition-colors hover:border-forest-400"
-          >
+          <Link href={href(page + 1)} className={pageButtonClass}>
             Next
           </Link>
         )}
