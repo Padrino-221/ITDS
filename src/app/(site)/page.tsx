@@ -30,6 +30,9 @@ import {
 import { getGallery, getNewsPosts, getProjects, getResearchAreas } from "@/lib/data";
 import { cn, SITE_URL } from "@/lib/utils";
 
+// Refresh content after direct database imports, which bypass the staff panel.
+export const revalidate = 60;
+
 export const metadata: Metadata = {
   title: {
     absolute: "ITDS | UENR — Department of Information Technology & Decision Sciences",
@@ -78,16 +81,6 @@ const linkIcons: Record<string, React.ComponentType<{ className?: string }>> = {
   image: Images,
 };
 
-const serviceMarquee = [
-  { label: "Artificial Intelligence", href: "/research#ai" },
-  { label: "Web Development", href: "/research#web" },
-  { label: "Mobile Computing", href: "/research#mobile" },
-  { label: "Cybersecurity", href: "/research#security" },
-  { label: "Data Science", href: "/research#data" },
-  { label: "Networking", href: "/research#networking" },
-  { label: "IoT", href: "/research#iot" },
-];
-
 export default async function HomePage() {
   const [
     heroSlides,
@@ -120,7 +113,12 @@ export default async function HomePage() {
       <HeroCarousel slides={heroSlides} />
 
       {/* Scrolling marquee */}
-      <Marquee items={serviceMarquee} />
+      {researchAreas.length > 0 && (
+        <Marquee items={researchAreas.map((area) => ({
+          label: area.title,
+          href: `/research/${area.slug}`,
+        }))} />
+      )}
 
       {/* Stats band */}
       <section className="border-b border-forest-100 bg-white py-16">

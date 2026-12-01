@@ -1,6 +1,9 @@
-import { PageHeader } from "@/components/ui";
+import { EmptyState, PageHeader } from "@/components/ui";
 import { ResearchAreaCard } from "@/components/cards";
 import { getResearchAreas } from "@/lib/data";
+
+// Refresh content after direct database imports, which bypass the staff panel.
+export const revalidate = 60;
 
 export const metadata = {
   title: "Research Areas",
@@ -21,17 +24,21 @@ export default async function ResearchPage() {
   return (
     <>
       <PageHeader
-        title="Areas For Research Work"
+        title="Research Areas"
         subtitle="Explore the research domains that shape student projects and postgraduate study in the department."
         crumbs={[{ label: "Home", href: "/" }, { label: "Research Areas" }]}
       />
 
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="grid gap-6 sm:grid-cols-2">
-          {areas.map((area) => (
-            <ResearchAreaCard key={area.id} area={area} />
-          ))}
-        </div>
+        {areas.length > 0 ? (
+          <div className="grid gap-6 sm:grid-cols-2">
+            {areas.map((area) => (
+              <ResearchAreaCard key={area.id} area={area} />
+            ))}
+          </div>
+        ) : (
+          <EmptyState title="No research areas yet" />
+        )}
       </section>
     </>
   );
