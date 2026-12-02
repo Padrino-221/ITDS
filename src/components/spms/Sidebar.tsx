@@ -8,6 +8,7 @@ import {
   ClipboardList,
   FolderOpen,
   KeyRound,
+  Mail,
   Plus,
   User,
   Users,
@@ -33,6 +34,7 @@ const lecturerItems = [
 
 const adminItems = [
   { href: "/spms/records", label: "Academic Year Records", icon: ClipboardList },
+  { href: "/spms/messages", label: "Message Lecturers", icon: Mail },
   { href: "/spms/users", label: "Users", icon: Users },
   { href: "/spms/settings", label: "Settings", icon: Gear },
 ];
