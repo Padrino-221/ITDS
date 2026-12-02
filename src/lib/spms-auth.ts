@@ -79,11 +79,16 @@ export async function getSpmsSession(): Promise<SpmsSessionUser | null> {
     }
     const role = payload.role as SpmsRole;
     if (!VALID_ROLES.includes(role)) return null;
+    const supervisor = await prisma.supervisor.findUnique({
+      where: { id: payload.sub },
+      select: { active: true, name: true, email: true, role: true },
+    });
+    if (!supervisor?.active || !VALID_ROLES.includes(supervisor.role as SpmsRole)) return null;
     return {
       id: payload.sub,
-      name: payload.name,
-      email: payload.email,
-      role,
+      name: supervisor.name,
+      email: supervisor.email,
+      role: supervisor.role as SpmsRole,
     };
   } catch {
     return null;
@@ -112,7 +117,7 @@ export async function authenticateSpms(
   const supervisor = await prisma.supervisor.findUnique({
     where: { email: email.toLowerCase() },
   });
-  if (!supervisor) return null;
+  if (!supervisor?.active || !VALID_ROLES.includes(supervisor.role as SpmsRole)) return null;
   const ok = await verifyPassword(password, supervisor.passwordHash);
   if (!ok) return null;
   return {

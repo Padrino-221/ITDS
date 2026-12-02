@@ -18,7 +18,7 @@ export default async function EditSpmsUserPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireSpmsAdmin();
+  const session = await requireSpmsAdmin();
   const { id } = await params;
 
   const user = await prisma.supervisor.findUnique({ where: { id } });
@@ -77,6 +77,25 @@ export default async function EditSpmsUserPage({
               ]}
             />
           </Field>
+
+          {session.id !== user.id && (
+            <Field label="Account status" hint="Inactive users cannot sign in to SPMS or use their staff access.">
+              <Select
+                name="accountStatus"
+                defaultValue={user.active ? "active" : "inactive"}
+                options={[
+                  { value: "active", label: "Active" },
+                  { value: "inactive", label: "Not Active" },
+                ]}
+              />
+            </Field>
+          )}
+
+          <input type="hidden" name="publicListingIncluded" value="1" />
+          <label className="flex items-center gap-2 text-sm font-medium text-forest-900">
+            <input type="checkbox" name="listPublicly" defaultChecked={user.listPublicly} />
+            List on the public website even if the profile is incomplete
+          </label>
 
           <div className="flex items-center gap-3 border-t border-forest-100 pt-4">
             <PrimaryButton type="submit">Update User</PrimaryButton>

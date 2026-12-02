@@ -105,7 +105,7 @@ export const getProjectBySlug = cache(async (slug: string) =>
     where: { slug, published: true },
     omit: { documentUrl: true, documentName: true, githubLink: true },
     include: {
-      supervisor: { select: { name: true, userTitle: true, slug: true, profilePhoto: true, about: true } },
+      supervisor: { select: { name: true, userTitle: true, slug: true, profilePhoto: true, about: true, listPublicly: true } },
       coSupervisors: {
         where: { published: true, role: { not: "DEPARTMENT_ADMINISTRATOR" } },
         select: { id: true, name: true, slug: true },
@@ -147,9 +147,9 @@ export function formatSupervisorName(
  * (same bar the /lecturers pages use: photo + bio).
  */
 export function isPublicLecturerProfile(
-  supervisor: Pick<Supervisor, "slug" | "profilePhoto" | "about">
+  supervisor: Pick<Supervisor, "slug" | "profilePhoto" | "about" | "listPublicly">
 ): boolean {
-  return Boolean(supervisor.slug && supervisor.profilePhoto && supervisor.about);
+  return Boolean(supervisor.slug && (supervisor.listPublicly || (supervisor.profilePhoto && supervisor.about)));
 }
 
 /**
@@ -172,7 +172,7 @@ export function toPublicLecturer(
     title: supervisor.jobRank?.trim() || "Lecturer",
     photo: supervisor.profilePhoto,
     bio: supervisor.about,
-    email: supervisor.email,
+    email: supervisor.profilePhoto && supervisor.about && !supervisor.listPublicly ? supervisor.email : null,
     researchInterests: interests || null,
     _count: {
       projects: supervisor._count?.projects ?? 0,
@@ -180,9 +180,17 @@ export function toPublicLecturer(
   };
 }
 
+const publicLecturerWhere = {
+  slug: { not: "" },
+  OR: [
+    { listPublicly: true },
+    { profilePhoto: { not: null }, about: { not: null } },
+  ],
+};
+
 export const getLecturers = cache(async (): Promise<PublicLecturer[]> => {
   const supervisors = await prisma.supervisor.findMany({
-    where: { profilePhoto: { not: null }, about: { not: null } },
+    where: publicLecturerWhere,
     orderBy: { name: "asc" },
     include: { _count: { select: { projects: { where: { published: true } } } } },
   });
@@ -193,8 +201,7 @@ export const getLecturerBySlug = cache(async (slug: string): Promise<PublicLectu
   const supervisor = await prisma.supervisor.findUnique({
     where: {
       slug,
-      profilePhoto: { not: null },
-      about: { not: null },
+      OR: publicLecturerWhere.OR,
     },
   });
   return supervisor ? toPublicLecturer(supervisor) : null;

@@ -17,14 +17,14 @@ const USERS_PER_PAGE = 10;
 export default async function SpmsUsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ created?: string; tempPassword?: string; page?: string | string[] }>;
+  searchParams: Promise<{ created?: string; updated?: string; tempPassword?: string; page?: string | string[] }>;
 }) {
   await requireSpmsAdmin();
   const params = await searchParams;
   const total = await prisma.supervisor.count();
   const { page, totalPages, skip } = pagination(params.page, total, USERS_PER_PAGE);
   const users = await prisma.supervisor.findMany({
-    select: { id: true, name: true, email: true, role: true },
+    select: { id: true, name: true, email: true, role: true, active: true },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     skip,
     take: USERS_PER_PAGE,
@@ -43,6 +43,7 @@ export default async function SpmsUsersPage({
       />
 
       <SavedToast saved={params.created} message="User created successfully!" />
+      <SavedToast saved={params.updated} message="User updated successfully!" />
 
       {/* Temp password display */}
       {params.created && params.tempPassword && (
@@ -92,6 +93,17 @@ export default async function SpmsUsersPage({
                 }`}
               >
                 {user.role}
+              </span>
+            ),
+          },
+          {
+            key: "status",
+            header: "Status",
+            cell: (user) => (
+              <span className={user.active
+                ? "whitespace-nowrap rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800"
+                : "whitespace-nowrap rounded-lg bg-stone-100 px-2.5 py-1 text-xs font-semibold text-stone-700"}>
+                {user.active ? "Active" : "Not Active"}
               </span>
             ),
           },

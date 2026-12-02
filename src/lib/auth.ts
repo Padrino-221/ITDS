@@ -113,6 +113,11 @@ export async function getSession(): Promise<SessionUser | null> {
     }
     const role = payload.role as SessionRole;
     if (!VALID_ROLES.includes(role)) return null;
+    const inactiveSupervisor = await prisma.supervisor.findFirst({
+      where: { active: false, OR: [{ id: payload.sub }, { email: payload.email }] },
+      select: { id: true },
+    });
+    if (inactiveSupervisor) return null;
     return {
       id: payload.sub,
       name: payload.name,
@@ -156,19 +161,23 @@ export async function authenticate(
   email: string,
   password: string
 ): Promise<SessionUser | null> {
-  // First check the staff-panel User table (admins, editors)
-  const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+  const normalizedEmail = email.toLowerCase();
+  const [user, supervisor] = await Promise.all([
+    prisma.user.findUnique({ where: { email: normalizedEmail } }),
+    prisma.supervisor.findUnique({ where: { email: normalizedEmail } }),
+  ]);
+  if (supervisor && !supervisor.active) return null;
+
   if (user) {
+    const inactiveAccount = await prisma.supervisor.findUnique({
+      where: { id: user.id },
+      select: { active: true },
+    });
+    if (inactiveAccount?.active === false) return null;
     const ok = await verifyPassword(password, user.passwordHash);
     if (ok) return { id: user.id, name: user.name, email: user.email, role: user.role };
   }
 
-  // If no staff-panel match, check the SPMS Supervisor table.
-  // Supervisors with LECTURER role can log in to the staff panel to author
-  // e-learning lessons. Their SPMS profile is the source of truth.
-  const supervisor = await prisma.supervisor.findUnique({
-    where: { email: email.toLowerCase() },
-  });
   if (supervisor) {
     const ok = await verifyPassword(password, supervisor.passwordHash);
     if (ok) {

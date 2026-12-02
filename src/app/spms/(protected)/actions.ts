@@ -346,17 +346,27 @@ export async function createSpmsUserAction(formData: FormData) {
 }
 
 export async function updateSpmsUser(id: string, formData: FormData) {
-  await requireSpmsAdmin();
+  const session = await requireSpmsAdmin();
 
   const name = `${formData.get("firstName") as string} ${formData.get("lastName") as string}`;
   const email = (formData.get("email") as string).toLowerCase().trim();
   const role = formData.get("role") as "ADMIN" | "LECTURER";
 
+  const listPublicly = formData.has("publicListingIncluded") ? formData.has("listPublicly") : undefined;
+  const status = formData.get("accountStatus");
+  const active = status === "active" ? true : status === "inactive" ? false : undefined;
+  if (session.id === id && active === false) {
+    throw new Error("You cannot deactivate the account you are signed in with.");
+  }
+
   await prisma.supervisor.update({
     where: { id },
-    data: { name, email, role, slug: await uniqueSupervisorSlug(name, id) },
+    data: { name, email, role, active, listPublicly, slug: await uniqueSupervisorSlug(name, id) },
   });
 
+  revalidatePath("/spms/users");
+  revalidatePath("/lecturers");
+  revalidatePath("/lecturers/[slug]", "page");
   redirect("/spms/users?updated=1");
 }
 
@@ -475,7 +485,7 @@ export async function requestSpmsPasswordReset(email: string) {
   });
 
   // Always return success to prevent email enumeration
-  if (!supervisor) return { success: true };
+  if (!supervisor?.active) return { success: true };
 
   // Generate a random token
   const token = randomBytes(32).toString("hex");
@@ -535,7 +545,7 @@ export async function resetSpmsPassword(token: string, newPassword: string) {
     include: { supervisor: true },
   });
 
-  if (!resetRecord) {
+  if (!resetRecord?.supervisor.active) {
     return { error: "Invalid or expired reset link." };
   }
   if (resetRecord.used) {

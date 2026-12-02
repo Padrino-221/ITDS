@@ -259,6 +259,8 @@ model PasswordReset {
 // ---------------------------------------------------------------------------
 
 model Supervisor {
+  active       Boolean  @default(true)
+  listPublicly Boolean  @default(false)
   id           String   @id @default(cuid())
   slug         String   @unique @default("")
   email        String   @unique
