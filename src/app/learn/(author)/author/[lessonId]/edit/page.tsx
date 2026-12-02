@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import LessonEditor from "@/components/learn/LessonEditor";
 import { QueryToast } from "@/components/admin/QueryToast";
 import { getLessonForAuthor } from "@/lib/learn";
-import { requireRole } from "@/lib/auth";
+import { requireRole, resolveAuthorUserId } from "@/lib/auth";
 import { absoluteUrl, learnUrl } from "@/lib/utils";
 import type { ContentBlock, QuizQuestion } from "@/lib/learn";
 
@@ -19,9 +19,10 @@ export default async function EditLessonPage({
     ["LECTURER", "ADMIN"],
     absoluteUrl("/staff-panel/login")
   );
+  const authorId = await resolveAuthorUserId(user);
   const lesson = await getLessonForAuthor(lessonId);
   if (!lesson) notFound();
-  if (lesson.authorId !== user.id && user.role !== "ADMIN") {
+  if (lesson.authorId !== authorId && user.role !== "ADMIN") {
     redirect(learnUrl("/author"));
   }
 

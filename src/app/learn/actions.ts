@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { authenticate, createSession, destroySession, requireRole } from "@/lib/auth";
+import { authenticate, createSession, destroySession, requireRole, resolveAuthorUserId } from "@/lib/auth";
 import {
   authenticateLearner,
   createLearnerSession,
@@ -213,12 +213,13 @@ const AUTHOR_LOGIN = absoluteUrl("/staff-panel/login");
 /** Author or admin — and only the lesson's own author unless admin. */
 async function authorGuard(lessonId: string) {
   const user = await requireRole([...AUTHOR_ROLES], AUTHOR_LOGIN);
+  const authorId = await resolveAuthorUserId(user);
   const lesson = await prisma.lesson.findUnique({
     where: { id: lessonId },
     select: { id: true, authorId: true, status: true },
   });
   if (!lesson) throw new Error("Lesson not found.");
-  if (lesson.authorId !== user.id && user.role !== "ADMIN") {
+  if (lesson.authorId !== authorId && user.role !== "ADMIN") {
     throw new Error("You can only edit your own lessons.");
   }
   if (lesson.status === "IN_REVIEW") {
@@ -257,8 +258,9 @@ export async function createLesson(formData: FormData) {
   }
   const order = (await prisma.lesson.count({ where: { topicId: topic.id } })) + 1;
 
+  const authorId = await resolveAuthorUserId(user);
   const lesson = await prisma.lesson.create({
-    data: { topicId: topic.id, title, slug, order, authorId: user.id, status: "DRAFT" },
+    data: { topicId: topic.id, title, slug, order, authorId, status: "DRAFT" },
   });
   redirect(learnUrl(`/author/${lesson.id}/edit`));
 }
@@ -417,11 +419,12 @@ export async function requestChanges(lessonId: string, formData: FormData) {
  */
 export async function deleteLesson(lessonId: string, backTo?: string) {
   const user = await requireRole(["LECTURER", "ADMIN"], absoluteUrl("/staff-panel/login"));
+  const authorId = await resolveAuthorUserId(user);
   const lesson = await prisma.lesson.findUnique({ where: { id: lessonId } });
   if (!lesson) throw new Error("Lesson not found.");
 
   if (user.role !== "ADMIN") {
-    if (lesson.authorId !== user.id) {
+    if (lesson.authorId !== authorId) {
       throw new Error("You can only delete lessons you authored.");
     }
     if (lesson.status === "PUBLISHED") {

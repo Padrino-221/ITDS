@@ -3,13 +3,14 @@ import { CheckCircle2, FilePlus2, PenLine } from "lucide-react";
 import { getMyLessons, LESSON_STATUS_LABEL, LESSON_STATUS_TONE } from "@/lib/learn";
 import { QueryToast } from "@/components/admin/QueryToast";
 import DeleteButton from "@/components/admin/DeleteButton";
-import { requireRole } from "@/lib/auth";
+import { requireRole, resolveAuthorUserId } from "@/lib/auth";
 import { absoluteUrl, cn, formatDate, learnUrl } from "@/lib/utils";
 import { deleteLesson } from "@/app/learn/actions";
 
 export default async function AuthorDashboardPage() {
   const user = await requireRole(["LECTURER", "ADMIN"], absoluteUrl("/staff-panel/login"));
-  const lessons = await getMyLessons(user.id);
+  const authorId = await resolveAuthorUserId(user);
+  const lessons = await getMyLessons(authorId);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">

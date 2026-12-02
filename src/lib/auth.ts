@@ -159,6 +159,45 @@ export async function requireRole(
   return user;
 }
 
+/**
+ * Resolve a signed-in session user to a valid `User.id` that can be used as
+ * the author of e-learning lessons.
+ *
+ * Lecturers can sign in either through the Staff Panel `User` table (the
+ * seeded `lecturer@itds.uenr.edu.gh` account) or through the SPMS
+ * `Supervisor` table (e.g. `spms-lecturer@itds.uenr.edu.gh`). In the latter
+ * case the session `id` is a `Supervisor.id`, which is *not* a valid foreign
+ * key into `Lesson.authorId` (which references `User.id`).
+ *
+ * This helper finds (or creates, on demand) a matching `User` row keyed by
+ * the session user's email, so lesson authoring always writes a valid
+ * `User.id` without changing the session identity (which SPMS features
+ * still rely on).
+ */
+export async function resolveAuthorUserId(user: SessionUser): Promise<string> {
+  const existing = await prisma.user.findUnique({
+    where: { email: user.email.toLowerCase() },
+    select: { id: true },
+  });
+  if (existing) return existing.id;
+
+  // No User row yet — this is a supervisor logging in as a lecturer.
+  // Create a matching User so the lesson FK is satisfied. The password hash
+  // is a placeholder: supervisors authenticate via the Supervisor table and
+  // the e-learning system only needs the User row for authorship, not for
+  // login.
+  const placeholderHash = await hashPassword("placeholder-author-account");
+  const created = await prisma.user.create({
+    data: {
+      name: user.name,
+      email: user.email.toLowerCase(),
+      passwordHash: placeholderHash,
+      role: "LECTURER",
+    },
+  });
+  return created.id;
+}
+
 export async function authenticate(
   email: string,
   password: string
