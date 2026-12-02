@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Download,
   FileText,
   Search,
   User,
@@ -26,9 +25,6 @@ type ProjectRow = {
   abstract: string | null;
   objective: string | null;
   groupMembers: string | null;
-  githubLink: string | null;
-  documentUrl: string | null;
-  documentName: string | null;
   supervisor: { name: string; userTitle: string | null } | null;
 };
 
@@ -272,29 +268,6 @@ export default function ProjectsTable({
                                     <FileText className="h-3.5 w-3.5" />
                                     View Details
                                   </Link>
-                                  {project.documentUrl && (
-                                    <a
-                                      href={project.documentUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition-colors hover:border-forest-400 hover:text-forest-800"
-                                      onClick={(e) => e.stopPropagation()}
-                                    >
-                                      <Download className="h-3.5 w-3.5" />
-                                      {project.documentName || "Download PDF"}
-                                    </a>
-                                  )}
-                                  {project.githubLink && (
-                                    <a
-                                      href={project.githubLink}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition-colors hover:border-forest-400 hover:text-forest-800"
-                                      onClick={(e) => e.stopPropagation()}
-                                    >
-                                      GitHub
-                                    </a>
-                                  )}
                                 </div>
                               </div>
                             </div>

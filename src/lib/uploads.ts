@@ -1,5 +1,7 @@
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import sharp from "sharp";
 import { prisma } from "./prisma";
+import { getUploadStorage } from "./upload-storage";
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5MB — matches ImageUpload
 
@@ -157,16 +159,22 @@ export function contentTypeFor(fileName: string): string {
   }
 }
 
-/**
- * Persist an uploaded file. Files live in the Upload table (BYTEA) rather
- * than the filesystem so uploads survive on Vercel's serverless infrastructure
- * (its filesystem is read-only and per-request).
- */
+/** Persist uploads in Neon Object Storage when configured. */
 export async function saveUpload(
   name: string,
   contentType: string,
   data: Uint8Array<ArrayBuffer>
 ): Promise<void> {
+  const storage = getUploadStorage();
+  if (storage) {
+    await storage.client.send(new PutObjectCommand({
+      Bucket: storage.Bucket,
+      Key: `uploads/${name}`,
+      Body: data,
+      ContentType: contentType,
+    }));
+    return;
+  }
   await prisma.upload.upsert({
     where: { name },
     update: { contentType, size: data.length, data },
@@ -177,10 +185,27 @@ export async function saveUpload(
 /** Fetch a stored upload; returns null when it does not exist. */
 export async function readUpload(
   name: string
-): Promise<{ data: Uint8Array; contentType: string } | null> {
+): Promise<{ data: BodyInit; contentType: string } | null> {
+  const storage = getUploadStorage();
+  if (storage) {
+    try {
+      const object = await storage.client.send(new GetObjectCommand({
+        Bucket: storage.Bucket,
+        Key: `uploads/${name}`,
+      }));
+      if (!object.Body) throw new Error("The stored upload has no body.");
+      return {
+        data: object.Body.transformToWebStream(),
+        contentType: object.ContentType ?? "application/octet-stream",
+      };
+    } catch (error) {
+      if (!(error instanceof Error) || error.name !== "NoSuchKey") throw error;
+    }
+  }
+
   const row = await prisma.upload.findUnique({ where: { name } });
   if (!row) return null;
-  return { data: row.data, contentType: row.contentType };
+  return { data: new Uint8Array(row.data), contentType: row.contentType };
 }
 
 /**
@@ -191,10 +216,17 @@ export async function readUpload(
 export async function removeUploadFile(url: string): Promise<void> {
   if (!url.startsWith("/uploads/") || url.includes("..")) return;
   const name = url.slice("/uploads/".length);
-  if (!name) return;
+  if (!name || name.includes("/") || name.includes("\\")) return;
   try {
     await prisma.upload.deleteMany({ where: { name } });
-  } catch {
-    // Row already gone or never existed — nothing to do.
+    const storage = getUploadStorage();
+    if (storage) {
+      await storage.client.send(new DeleteObjectCommand({
+        Bucket: storage.Bucket,
+        Key: `uploads/${name}`,
+      }));
+    }
+  } catch (error) {
+    console.error("Could not remove an uploaded file", { name, type: error instanceof Error ? error.name : "UnknownError" });
   }
 }

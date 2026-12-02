@@ -1,5 +1,6 @@
 import { cache } from "react";
-import type { DegreeLevel, Project, Supervisor } from "@prisma/client";
+import type { DegreeLevel, Supervisor } from "@prisma/client";
+import { pagination } from "./utils";
 import { prisma } from "./prisma";
 
 export const DEGREE_LABELS: Record<DegreeLevel, string> = {
@@ -58,6 +59,20 @@ export const getNewsPosts = cache(async (limit?: number) =>
   })
 );
 
+export async function getNewsPage(category: string | undefined, requestedPage: string | string[] | undefined) {
+  const where = { published: true, category };
+  const pageSize = 9;
+  const total = await prisma.newsPost.count({ where });
+  const { page, totalPages, skip } = pagination(requestedPage, total, pageSize);
+  const posts = await prisma.newsPost.findMany({
+    where,
+    orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
+    skip,
+    take: pageSize,
+  });
+  return { posts, page, totalPages };
+}
+
 export const getNewsBySlug = cache(async (slug: string) =>
   prisma.newsPost.findFirst({
     where: { slug, published: true },
@@ -78,7 +93,8 @@ export const getProjects = cache(async (level?: DegreeLevel | "ALL", limit?: num
       published: true,
       ...(level && level !== "ALL" ? { degreeLevel: level } : {}),
     },
-    include: { supervisor: true },
+    omit: { documentUrl: true, documentName: true, githubLink: true },
+    include: { supervisor: { select: { name: true, userTitle: true, slug: true } } },
     orderBy: { createdAt: "desc" },
     ...(limit ? { take: limit } : {}),
   })
@@ -87,7 +103,8 @@ export const getProjects = cache(async (level?: DegreeLevel | "ALL", limit?: num
 export const getProjectBySlug = cache(async (slug: string) =>
   prisma.project.findFirst({
     where: { slug, published: true },
-    include: { supervisor: true },
+    omit: { documentUrl: true, documentName: true, githubLink: true },
+    include: { supervisor: { select: { name: true, userTitle: true, slug: true, profilePhoto: true, about: true } } },
   })
 );
 
@@ -100,7 +117,6 @@ export type PublicLecturer = {
   bio: string | null;
   email: string | null;
   researchInterests: string | null;
-  projects: Project[];
   _count: { projects: number };
 };
 
@@ -136,7 +152,6 @@ export function isPublicLecturerProfile(
  */
 export function toPublicLecturer(
   supervisor: Supervisor & {
-    projects?: Project[];
     _count?: { projects: number };
   }
 ): PublicLecturer {
@@ -152,9 +167,8 @@ export function toPublicLecturer(
     bio: supervisor.about,
     email: supervisor.email,
     researchInterests: interests || null,
-    projects: supervisor.projects ?? [],
     _count: {
-      projects: supervisor._count?.projects ?? supervisor.projects?.length ?? 0,
+      projects: supervisor._count?.projects ?? 0,
     },
   };
 }
@@ -163,7 +177,7 @@ export const getLecturers = cache(async (): Promise<PublicLecturer[]> => {
   const supervisors = await prisma.supervisor.findMany({
     where: { profilePhoto: { not: null }, about: { not: null } },
     orderBy: { name: "asc" },
-    include: { _count: { select: { projects: true } } },
+    include: { _count: { select: { projects: { where: { published: true } } } } },
   });
   return supervisors.map(toPublicLecturer);
 });
@@ -175,16 +189,24 @@ export const getLecturerBySlug = cache(async (slug: string): Promise<PublicLectu
       profilePhoto: { not: null },
       about: { not: null },
     },
-    include: {
-      projects: {
-        where: { published: true },
-        orderBy: { createdAt: "desc" },
-        take: 20,
-      },
-    },
   });
   return supervisor ? toPublicLecturer(supervisor) : null;
 });
+
+export async function getLecturerProjectsPage(supervisorId: string, requestedPage: string | string[] | undefined) {
+  const where = { supervisorId, published: true };
+  const pageSize = 10;
+  const total = await prisma.project.count({ where });
+  const { page, totalPages, skip } = pagination(requestedPage, total, pageSize);
+  const projects = await prisma.project.findMany({
+    where,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { id: true, slug: true, title: true, degreeLevel: true, academicYear: true },
+    skip,
+    take: pageSize,
+  });
+  return { projects, page, totalPages };
+}
 
 export const getResearchAreas = cache(async () =>
   prisma.researchArea.findMany({ orderBy: { order: "asc" } })
@@ -197,7 +219,8 @@ export const getResearchAreaBySlug = cache(async (slug: string) =>
 export const getProjectsByResearchArea = cache(async (researchAreaId: string) =>
   prisma.project.findMany({
     where: { published: true, researchAreaId },
-    include: { supervisor: true },
+    omit: { documentUrl: true, documentName: true, githubLink: true },
+    include: { supervisor: { select: { name: true, userTitle: true } } },
     orderBy: { createdAt: "desc" },
   })
 );

@@ -107,3 +107,13 @@ export function initials(name: string): string {
 export function cn(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(" ");
 }
+
+/** Clamp URL pagination to the available result set, including empty lists. */
+export function pagination(value: string | string[] | undefined, total: number, pageSize: number) {
+  const requested = typeof value === "string" && /^[1-9]\d*$/.test(value)
+    ? Number(value)
+    : 1;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(requested, totalPages);
+  return { page, totalPages, skip: (page - 1) * pageSize };
+}

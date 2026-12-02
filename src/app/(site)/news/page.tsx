@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { PageHeader, EmptyState } from "@/components/ui";
+import { Pagination } from "@/components/admin/ui";
 import { NewsCard } from "@/components/cards";
-import { getNewsCategories, getNewsPosts } from "@/lib/data";
+import { getNewsCategories, getNewsPage } from "@/lib/data";
 import { cn } from "@/lib/utils";
 
 export const metadata = {
@@ -21,17 +22,15 @@ export const metadata = {
 export default async function NewsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string }>;
+  searchParams: Promise<{ category?: string | string[]; page?: string | string[] }>;
 }) {
-  const { category } = await searchParams;
-  const [categories, posts] = await Promise.all([
+  const { category: requestedCategory, page: requestedPage } = await searchParams;
+  const category = typeof requestedCategory === "string" ? requestedCategory : undefined;
+  const [categories, { posts, page, totalPages }] = await Promise.all([
     getNewsCategories(),
-    getNewsPosts(),
+    getNewsPage(category, requestedPage),
   ]);
-
-  const filtered = category
-    ? posts.filter((p) => p.category === category)
-    : posts;
+  const basePath = category ? `/news?category=${encodeURIComponent(category)}` : "/news";
 
   return (
     <>
@@ -74,16 +73,21 @@ export default async function NewsPage({
           </div>
         )}
 
-        {filtered.length === 0 ? (
+        {posts.length === 0 ? (
           <EmptyState
             title="No news in this category yet"
             description="Check back soon for updates from the department."
           />
         ) : (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((post) => (
+            {posts.map((post) => (
               <NewsCard key={post.id} post={post} />
             ))}
+          </div>
+        )}
+        {totalPages > 1 && (
+          <div className="mt-8">
+            <Pagination page={page} totalPages={totalPages} basePath={basePath} />
           </div>
         )}
       </section>

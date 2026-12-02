@@ -6,7 +6,6 @@ import {
   Brain,
   CalendarDays,
   ChartPie,
-  Download,
   FolderOpen,
   Globe,
   Shield,
@@ -90,64 +89,50 @@ export function NewsCard({
 export function ProjectCard({
   project,
 }: {
-  project: Project & { supervisor?: { name: string; slug: string } | null };
+  project: Pick<Project, "slug" | "title" | "image" | "degreeLevel" | "academicYear"> & {
+    supervisor?: { name: string } | null;
+  };
 }) {
   return (
     <Link
       href={`/projects/${project.slug}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-forest-100 bg-white transition-all duration-300 hover:-translate-y-2 hover:border-gold-300"
+      className="group flex h-full flex-col rounded-2xl border border-forest-100 bg-white p-5 transition-all hover:-translate-y-1 hover:border-forest-300 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-600 motion-reduce:transform-none sm:p-6"
     >
-      <div className="relative h-44 overflow-hidden">
-        {project.image ? (
-          <Image
-            src={project.image}
-            alt={project.title}
-            fill
-            sizes="(min-width: 1024px) 33vw, 100vw"
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center bg-forest-100">
-            <FolderOpen className="h-10 w-10 text-forest-400" />
-          </div>
-        )}
-        <Badge className="absolute left-3 top-3 bg-forest-950 text-gold-400">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Badge className="bg-forest-50 text-forest-800">
           {DEGREE_LABELS[project.degreeLevel]}
         </Badge>
+        {project.academicYear && (
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-soft">
+            <CalendarDays aria-hidden="true" className="h-3.5 w-3.5 text-gold-600" />
+            {project.academicYear}
+          </span>
+        )}
       </div>
-      <div className="flex flex-1 flex-col p-5">
-        <h3 className="font-display text-lg font-extrabold leading-snug text-forest-950 transition-colors group-hover:text-gold-600">
+
+      <div className="mt-5 flex items-start gap-3">
+        {project.image && (
+          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-forest-50">
+            <Image src={project.image} alt="" fill sizes="56px" className="object-cover" />
+          </div>
+        )}
+        <h3 className="line-clamp-3 min-w-0 wrap-break-word font-display text-lg font-extrabold leading-snug text-forest-950 transition-colors group-hover:text-gold-600">
           {project.title}
         </h3>
-        <div className="mt-3 space-y-1.5 text-sm text-ink-soft">
-          {project.studentName && (
-            <p className="flex items-center gap-2">
-              <User className="h-3.5 w-3.5 text-gold-500" />
-              {project.studentName}
-            </p>
-          )}
-          <p className="flex items-center gap-2">
-            <CalendarDays className="h-3.5 w-3.5 text-gold-500" />
-            {project.academicYear ?? "—"}
-          </p>
+      </div>
+
+      <div className="mt-auto pt-5">
+        <div className="flex items-center justify-between gap-3 border-t border-forest-100 pt-4">
           {project.supervisor && (
-            <p className="flex items-center gap-2">
-              <Shield className="h-3.5 w-3.5 text-gold-500" />
-              {project.supervisor.name}
-            </p>
-          )}
-        </div>
-        <div className="mt-auto flex items-center justify-between pt-4">
-          <span className="flex items-center gap-1.5 text-sm font-bold text-gold-600 transition-colors">
-            View Project
-            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-          </span>
-          {'documentUrl' in project && project.documentUrl && (
-            <span className="flex items-center gap-1 rounded-full bg-forest-50 px-2.5 py-1 text-xs font-semibold text-forest-700">
-              <Download className="h-3 w-3" />
-              PDF
+            <span className="min-w-0 text-xs font-medium text-ink-soft">
+              <span className="mb-0.5 block text-[11px] font-semibold text-forest-700">Supervisor</span>
+              <span className="block truncate">{project.supervisor.name}</span>
             </span>
           )}
+          <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-sm font-bold text-gold-600">
+            View project
+            <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform group-hover:translate-x-1 motion-reduce:transform-none" />
+          </span>
         </div>
       </div>
     </Link>
