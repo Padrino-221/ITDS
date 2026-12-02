@@ -1,13 +1,13 @@
+import { recordsHref, UNRECORDED } from "@/lib/spms-records";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireSpmsAuth } from "@/lib/spms-auth";
-import { DEGREE_LABELS } from "@/lib/data";
 import {
   AdminPageHeader,
   AdminCard,
   PrimaryLink,
   SecondaryLink,
-  StatusBadge,
+  DataTable,
 } from "@/components/admin/ui";
 import { FolderOpen, Pencil, Download, User, Plus, Users, GraduationCap } from "lucide-react";
 
@@ -46,7 +46,7 @@ export default async function SpmsDashboardPage() {
   // Stats — for lecturers, find projects linked to their supervisor record
   const whereClause = isAdmin ? {} : { supervisorId: user.id };
 
-  const [totalProjects, projectsThisYear, recentProjects, totalUsers] =
+  const [totalProjects, projectsThisYear, recentProjects, totalUsers, countsByYear, configuredYears, academicYears] =
     await Promise.all([
       prisma.project.count({ where: whereClause }),
       prisma.project.count({
@@ -70,7 +70,20 @@ export default async function SpmsDashboardPage() {
         take: 5,
       }),
       isAdmin ? prisma.supervisor.count() : Promise.resolve(0),
+      prisma.project.groupBy({ by: ["academicYear"], where: whereClause, _count: { _all: true } }),
+      prisma.setting.findMany({ where: { key: { startsWith: "spms_year_" } }, select: { value: true } }),
+      prisma.academicYear.findMany({ select: { year: true } }),
     ]);
+
+  const years = [...new Set([
+    ...configuredYears.map(({ value }) => value),
+    ...academicYears.map(({ year }) => year),
+    ...countsByYear.flatMap(({ academicYear }) => academicYear ? [academicYear] : []),
+  ].filter(Boolean))].sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
+  const counts = new Map(countsByYear.map(({ academicYear, _count }) => [academicYear, _count._all]));
+  const rows = years.map((year) => ({ year, key: year, count: counts.get(year) ?? 0 }));
+  const withoutYear = (counts.get(null) ?? 0) + (counts.get("") ?? 0);
+  if (withoutYear) rows.push({ year: "Not recorded", key: UNRECORDED, count: withoutYear });
 
   return (
     <div className="space-y-6">
@@ -176,6 +189,26 @@ export default async function SpmsDashboardPage() {
           <p className="mt-3 text-sm font-medium text-ink-soft">New Project</p>
         </Link>
       </div>
+
+      <AdminCard title="Academic Year Records" action={isAdmin ? (
+        <SecondaryLink href="/spms/records" size="sm">Filter by supervisor</SecondaryLink>
+      ) : undefined}>
+        <DataTable rows={rows} getKey={(row) => row.key} emptyMessage="No academic-year records yet." columns={[
+          { key: "year", header: "Academic year", cell: (row) => row.year },
+          {
+            key: "count", header: "Projects", align: "right",
+            cell: (row) => (
+              <Link
+                href={recordsHref(isAdmin ? "/spms/records" : "/spms/projects", { year: row.key })}
+                aria-label={`${row.count} projects for ${row.year}`}
+                className="inline-flex rounded px-2 py-1 font-bold tabular-nums text-forest-800 underline underline-offset-4 hover:text-gold-600"
+              >
+                {row.count}
+              </Link>
+            ),
+          },
+        ]} />
+      </AdminCard>
 
       {/* Recent projects */}
       <AdminCard

@@ -1,3 +1,5 @@
+import { getNewsResourceLinks } from "@/lib/news-resources";
+import { NewsResourceEditor } from "./NewsResourceEditor";
 import type { NewsPost, ResearchArea, Program, GalleryImage } from "@prisma/client";
 import {
   createNews,
@@ -49,6 +51,7 @@ export function NewsForm({ post }: { post?: NewsPost }) {
             <TextArea name="excerpt" rows={3} defaultValue={post?.excerpt ?? ""} />
           </Field>
           <NewsContentEditor name="content" defaultValue={post?.content ?? ""} />
+          <NewsResourceEditor initialLinks={getNewsResourceLinks(post?.resourceLinks)} />
           <Checkbox label="Published (visible on the public site)" name="published" defaultChecked={post?.published ?? true} />
         </div>
         <div className="mt-6">

@@ -71,6 +71,7 @@ model NewsPost {
   excerpt     String?
   content     String
   image       String?
+  resourceLinks Json   @default("[]")
   category    String   @default("General")
   published   Boolean  @default(true)
   publishedAt DateTime @default(now())

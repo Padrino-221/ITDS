@@ -1,3 +1,5 @@
+import { recordsHref, UNRECORDED } from "@/lib/spms-records";
+import { DegreeLevel, type Prisma } from "@prisma/client";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireSpmsAuth } from "@/lib/spms-auth";
@@ -7,12 +9,24 @@ import {
   DataTable,
   PAGE_SIZE,
   PrimaryLink,
-  SecondaryLink,
 } from "@/components/admin/ui";
 import { SavedToast } from "@/components/admin/SavedToast";
-import { Pencil, Download } from "lucide-react";
+import { Pencil, Download, Eye } from "lucide-react";
 import DeleteConfirm from "@/components/spms/DeleteConfirm";
 import ProjectsFilter from "@/components/spms/ProjectsFilter";
+
+const actionClass = "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-forest-200 bg-white text-forest-800 transition-colors hover:border-forest-400 hover:bg-forest-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-600";
+
+function githubUrl(value: string | null) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && ["github.com", "www.github.com"].includes(url.hostname) &&
+      !url.username && !url.password && url.pathname !== "/" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
 
 export const metadata = { title: "Projects" };
 
@@ -23,6 +37,7 @@ export default async function SpmsProjectsPage({
     page?: string;
     search?: string;
     year?: string;
+    supervisor?: string;
     area?: string;
     degree?: string;
     created?: string;
@@ -35,9 +50,11 @@ export default async function SpmsProjectsPage({
   const page = Math.max(1, parseInt(params.page ?? "1", 10) || 1);
 
   // Build where clause — lecturers see only their own projects
-  const where: any = {};
+  const where: Prisma.ProjectWhereInput = {};
   if (!isAdmin) {
     where.supervisorId = user.id;
+  } else if (params.supervisor) {
+    where.supervisorId = params.supervisor === UNRECORDED ? null : params.supervisor;
   }
   if (params.search) {
     where.OR = [
@@ -45,8 +62,13 @@ export default async function SpmsProjectsPage({
       { studentName: { contains: params.search, mode: "insensitive" } },
     ];
   }
-  if (params.year) where.academicYear = params.year;
-  if (params.degree) where.degreeLevel = params.degree;
+  if (params.year === UNRECORDED) {
+    where.AND = [{ OR: [{ academicYear: null }, { academicYear: "" }] }];
+  } else if (params.year) {
+    where.academicYear = params.year;
+  }
+  const degree = Object.values(DegreeLevel).find((value) => value === params.degree);
+  if (degree) where.degreeLevel = degree;
 
   const [projects, total] = await Promise.all([
     prisma.project.findMany({
@@ -58,7 +80,7 @@ export default async function SpmsProjectsPage({
         academicYear: true,
         studentName: true,
         documentUrl: true,
-        documentName: true,
+        githubLink: true,
         createdAt: true,
         supervisor: { select: { name: true } },
       },
@@ -100,6 +122,7 @@ export default async function SpmsProjectsPage({
         initialSearch={params.search ?? ""}
         initialYear={params.year ?? ""}
         initialDegree={params.degree ?? ""}
+        supervisor={isAdmin ? params.supervisor : undefined}
       />
 
       {/* Projects table */}
@@ -110,7 +133,12 @@ export default async function SpmsProjectsPage({
         pagination={{
           page,
           totalPages,
-          basePath: `/spms/projects${params.search ? `?search=${params.search}` : ""}${params.year ? `${params.search ? "&" : "?"}year=${params.year}` : ""}${params.degree ? `${params.search || params.year ? "&" : "?"}degree=${params.degree}` : ""}`,
+          basePath: recordsHref("/spms/projects", {
+            search: params.search,
+            year: params.year,
+            degree: params.degree,
+            supervisor: isAdmin ? params.supervisor : undefined,
+          }),
         }}
         columns={[
 
@@ -143,7 +171,7 @@ export default async function SpmsProjectsPage({
                 {
                   key: "supervisor",
                   header: "Supervisor",
-                  cell: (project: any) => project.supervisor?.name ?? "—",
+                  cell: (project: (typeof projects)[number]) => project.supervisor?.name ?? "—",
                 },
               ]
             : []),
@@ -151,27 +179,28 @@ export default async function SpmsProjectsPage({
             key: "actions",
             header: "Actions",
             align: "right" as const,
-            cell: (project) => (
-              <div className="flex justify-end gap-2">
-                <SecondaryLink
-                  href={`/spms/projects/${project.id}/edit`}
-                  size="sm"
-                >
-                  <Pencil className="h-3 w-3" />
-                  Edit
-                </SecondaryLink>
-                {project.documentUrl && (
-                  <SecondaryLink
-                    href={project.documentUrl}
-                    size="sm"
-                  >
-                    <Download className="h-3 w-3" />
-                    PDF
-                  </SecondaryLink>
-                )}
-                <DeleteConfirm projectId={project.id} />
-              </div>
-            ),
+            cell: (project) => {
+              const repository = githubUrl(project.githubLink);
+
+              return (
+                <div className="flex justify-end gap-2">
+                  {repository && (
+                    <a href={repository} target="_blank" rel="noopener noreferrer" title="Open GitHub repository" aria-label="Open GitHub repository" className={actionClass}>
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    </a>
+                  )}
+                  <Link href={`/spms/projects/${project.id}/edit`} title="Edit project" aria-label="Edit project" className={actionClass}>
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                  {project.documentUrl && (
+                    <a href={project.documentUrl} title="Open project PDF" aria-label="Open project PDF" className={actionClass}>
+                      <Download className="h-4 w-4" aria-hidden="true" />
+                    </a>
+                  )}
+                  <DeleteConfirm projectId={project.id} />
+                </div>
+              );
+            },
           },
         ]}
       />

@@ -24,9 +24,11 @@ export default function DeleteConfirm({ projectId }: { projectId: string }) {
     <button
       type="button"
       onClick={handleDelete}
-      className="inline-flex items-center gap-1 rounded-lg border border-forest-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-600 transition-colors hover:border-red-300 hover:bg-red-50"
+      title="Delete project"
+      aria-label="Delete project"
+      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-forest-200 bg-white text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
     >
-      <Trash2 className="h-3 w-3" />
+      <Trash2 className="h-4 w-4" aria-hidden="true" />
     </button>
   );
 }

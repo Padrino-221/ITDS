@@ -1,5 +1,6 @@
 "use server";
 
+import { newsResourceLinksSchema } from "@/lib/news-resources";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -86,6 +87,12 @@ export async function logout() {
 // News
 // ------------------------------------------------------------------
 
+function parseNewsResourceLinks(formData: FormData) {
+  const raw = formData.get("resourceLinks");
+  if (typeof raw !== "string") return undefined;
+  return newsResourceLinksSchema.parse(JSON.parse(raw));
+}
+
 const newsSchema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters."),
   category: z.string().min(1, "Category is required."),
@@ -110,6 +117,7 @@ export async function createNews(formData: FormData) {
   await prisma.newsPost.create({
     data: {
       ...parsed.data,
+      resourceLinks: parseNewsResourceLinks(formData),
       slug,
       published: bool(formData, "published"),
       publishedAt: new Date(),
@@ -135,7 +143,7 @@ export async function updateNews(id: string, formData: FormData) {
   const slug = await uniqueSlug(parsed.data.title, "newsPost", id);
   await prisma.newsPost.update({
     where: { id },
-    data: { ...parsed.data, slug, published: bool(formData, "published") },
+    data: { ...parsed.data, resourceLinks: parseNewsResourceLinks(formData), slug, published: bool(formData, "published") },
   });
   if (existing?.image && parsed.data.image && existing.image !== parsed.data.image) {
     await removeUploadFile(existing.image);

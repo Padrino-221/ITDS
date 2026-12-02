@@ -1,8 +1,9 @@
+import { getNewsResourceLinks } from "@/lib/news-resources";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Calendar, Tag } from "lucide-react";
+import { ArrowLeft, Calendar, ExternalLink, Tag } from "lucide-react";
 import { Badge } from "@/components/ui";
 import { getNewsBySlug, getNewsPosts } from "@/lib/data";
 import { NewsCard } from "@/components/cards";
@@ -84,6 +85,7 @@ export default async function NewsDetailPage({
     ],
   };
 
+  const resources = getNewsResourceLinks(post.resourceLinks);
   const others = (await getNewsPosts(3)).filter((p) => p.id !== post.id).slice(0, 2);
 
   return (
@@ -153,6 +155,22 @@ export default async function NewsDetailPage({
             )
           )}
         </div>
+
+        {resources.length > 0 && (
+          <section className="mt-10 rounded-2xl border border-forest-100 bg-white p-5 sm:p-6" aria-labelledby="news-resources">
+            <h2 id="news-resources" className="font-display text-xl font-bold text-forest-900">Resources</h2>
+            <ul className="mt-3 divide-y divide-forest-100">
+              {resources.map((resource, index) => (
+                <li key={index}>
+                  <a href={resource.url} className="flex items-center justify-between gap-3 py-3 font-semibold text-forest-800 hover:text-gold-600 hover:underline">
+                    <span className="wrap-break-word">{resource.title}</span>
+                    <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <div className="mt-10 flex items-center gap-2 border-t border-forest-100 pt-6 text-sm text-ink-soft">
           <Tag className="h-4 w-4 text-gold-600" />

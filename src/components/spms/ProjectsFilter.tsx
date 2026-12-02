@@ -1,11 +1,11 @@
 "use client";
 
-import { useSearchParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 import { Select } from "@/components/admin/Dropdown";
 import { PrimaryButton } from "@/components/admin/ui";
+import { UNRECORDED } from "@/lib/spms-records";
 import { DEGREE_LABELS } from "@/lib/data";
-import type { DegreeLevel } from "@prisma/client";
 
 type AcademicYear = { academicYear: string | null };
 
@@ -14,21 +14,25 @@ export default function ProjectsFilter({
   initialSearch,
   initialYear,
   initialDegree,
+  supervisor,
 }: {
   academicYears: AcademicYear[];
   initialSearch: string;
   initialYear: string;
   initialDegree: string;
+  supervisor?: string;
 }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
 
   const yearOptions = [
     { value: "", label: "All Years" },
     ...academicYears
-      .filter((y): y is AcademicYear & { academicYear: string } => y.academicYear !== null)
+      .filter((y): y is AcademicYear & { academicYear: string } => Boolean(y.academicYear))
       .map((y) => ({ value: y.academicYear, label: y.academicYear })),
   ];
+  if (initialYear && !yearOptions.some(({ value }) => value === initialYear)) {
+    yearOptions.push({ value: initialYear, label: initialYear === UNRECORDED ? "Not recorded" : initialYear });
+  }
 
   const degreeOptions = [
     { value: "", label: "All Degrees" },
@@ -46,9 +50,10 @@ export default function ProjectsFilter({
       if (search) params.set("search", search);
       if (year) params.set("year", year);
       if (degree) params.set("degree", degree);
+      if (supervisor) params.set("supervisor", supervisor);
       router.push(`/spms/projects?${params.toString()}`);
     },
-    [router]
+    [router, supervisor]
   );
 
   return (

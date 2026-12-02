@@ -1,10 +1,9 @@
-import Link from "next/link";
+import { pagination } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { requireSpmsAdmin } from "@/lib/spms-auth";
 import {
   AdminPageHeader,
   DataTable,
-  PAGE_SIZE,
   PrimaryLink,
   SecondaryLink,
 } from "@/components/admin/ui";
@@ -13,33 +12,23 @@ import { Pencil } from "lucide-react";
 import DeleteUserConfirm from "@/components/spms/DeleteUserConfirm";
 
 export const metadata = { title: "Users" };
+const USERS_PER_PAGE = 10;
 
 export default async function SpmsUsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ created?: string; tempPassword?: string; page?: string }>;
+  searchParams: Promise<{ created?: string; tempPassword?: string; page?: string | string[] }>;
 }) {
   await requireSpmsAdmin();
   const params = await searchParams;
-  const page = Math.max(1, parseInt(params.page ?? "1", 10) || 1);
-
-  const [users, total] = await Promise.all([
-    prisma.supervisor.findMany({
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        createdAt: true,
-      },
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-    }),
-    prisma.supervisor.count(),
-  ]);
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
+  const total = await prisma.supervisor.count();
+  const { page, totalPages, skip } = pagination(params.page, total, USERS_PER_PAGE);
+  const users = await prisma.supervisor.findMany({
+    select: { id: true, name: true, email: true, role: true },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip,
+    take: USERS_PER_PAGE,
+  });
 
   return (
     <div className="space-y-6">
@@ -76,7 +65,7 @@ export default async function SpmsUsersPage({
         rows={users}
         getKey={(user) => user.id}
         emptyMessage="No users found."
-        pagination={{ page: safePage, totalPages, basePath: "/spms/users" }}
+        pagination={{ page, totalPages, basePath: "/spms/users" }}
         columns={[
 
           {

@@ -1,0 +1,1 @@
+ALTER TABLE "NewsPost" ADD COLUMN "resourceLinks" JSONB NOT NULL DEFAULT '[]';
