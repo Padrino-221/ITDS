@@ -1,3 +1,5 @@
+import { randomInt } from "node:crypto";
+import { connection } from "next/server";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Bookmark, User } from "lucide-react";
@@ -5,8 +7,16 @@ import { getLecturers } from "@/lib/data";
 import { initials } from "@/lib/utils";
 
 export default async function TeamSection() {
-  const allLecturers = await getLecturers();
-  const lecturers = allLecturers.slice(0, 4);
+  await connection();
+  const pool = [...(await getLecturers())];
+  const count = Math.min(4, pool.length);
+  // Each slot draws from the remaining profiles without replacement.
+  for (let index = 0; index < count; index++) {
+    const selected = randomInt(index, pool.length);
+    [pool[index], pool[selected]] = [pool[selected], pool[index]];
+  }
+
+  const lecturers = pool.slice(0, count);
 
   if (lecturers.length === 0) return null;
 

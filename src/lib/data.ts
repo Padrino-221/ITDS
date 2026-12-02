@@ -40,8 +40,8 @@ export const getPrograms = cache(async () =>
 );
 
 export const getProgramBySlug = cache(async (slug: string) =>
-  prisma.program.findUnique({
-    where: { slug },
+  prisma.program.findFirst({
+    where: { slug, published: true },
   })
 );
 
@@ -104,7 +104,14 @@ export const getProjectBySlug = cache(async (slug: string) =>
   prisma.project.findFirst({
     where: { slug, published: true },
     omit: { documentUrl: true, documentName: true, githubLink: true },
-    include: { supervisor: { select: { name: true, userTitle: true, slug: true, profilePhoto: true, about: true } } },
+    include: {
+      supervisor: { select: { name: true, userTitle: true, slug: true, profilePhoto: true, about: true } },
+      coSupervisors: {
+        where: { published: true, role: { not: "DEPARTMENT_ADMINISTRATOR" } },
+        select: { id: true, name: true, slug: true },
+        orderBy: { name: "asc" },
+      },
+    },
   })
 );
 
@@ -193,8 +200,16 @@ export const getLecturerBySlug = cache(async (slug: string): Promise<PublicLectu
   return supervisor ? toPublicLecturer(supervisor) : null;
 });
 
-export async function getLecturerProjectsPage(supervisorId: string, requestedPage: string | string[] | undefined) {
-  const where = { supervisorId, published: true };
+export function getLecturerProjectsPage(supervisorId: string, requestedPage: string | string[] | undefined) {
+  return getPublishedProjectsPage({ supervisorId }, requestedPage);
+}
+
+export function getProgrammeProjectsPage(degreeLevel: DegreeLevel, requestedPage: string | string[] | undefined) {
+  return getPublishedProjectsPage({ degreeLevel }, requestedPage);
+}
+
+async function getPublishedProjectsPage(filter: { supervisorId: string } | { degreeLevel: DegreeLevel }, requestedPage: string | string[] | undefined) {
+  const where = { ...filter, published: true };
   const pageSize = 10;
   const total = await prisma.project.count({ where });
   const { page, totalPages, skip } = pagination(requestedPage, total, pageSize);

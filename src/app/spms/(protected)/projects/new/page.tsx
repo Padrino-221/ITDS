@@ -1,3 +1,4 @@
+import { coSupervisorRoles } from "@/lib/department-staff";
 import { prisma } from "@/lib/prisma";
 import { requireSpmsAuth } from "@/lib/spms-auth";
 import SpmsProjectForm from "@/components/spms/ProjectForm";
@@ -7,12 +8,17 @@ export const metadata = { title: "Upload New Project" };
 export default async function NewSpmsProjectPage() {
   const user = await requireSpmsAuth();
 
-  const [supervisors, researchAreas, academicYears] = await Promise.all([
-    prisma.supervisor.findMany({ orderBy: { name: "asc" } }),
+  const [supervisors, researchAreas, academicYears, coSupervisors] = await Promise.all([
+    prisma.supervisor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.researchArea.findMany({ orderBy: { order: "asc" } }),
     prisma.setting.findMany({
       where: { key: { startsWith: "spms_year_" } },
       orderBy: { value: "desc" },
+    }),
+    prisma.departmentStaff.findMany({
+      where: { role: { in: [...coSupervisorRoles] } },
+      select: { id: true, name: true, role: true },
+      orderBy: { name: "asc" },
     }),
   ]);
 
@@ -28,6 +34,7 @@ export default async function NewSpmsProjectPage() {
       </div>
       <SpmsProjectForm
         supervisors={supervisors}
+        coSupervisors={coSupervisors}
         researchAreas={researchAreas}
         academicYears={academicYears.map((y) => y.value)}
         userRole={user.role}

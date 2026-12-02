@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getPrograms, DEGREE_LABELS } from "@/lib/data";
+import { getPrograms } from "@/lib/data";
 import { ArrowRight, BookOpen } from "lucide-react";
 import { PageHeader } from "@/components/ui";
 
@@ -18,6 +18,8 @@ export const metadata: Metadata = {
   },
 };
 
+export const revalidate = 60;
+
 export default async function ProgrammesPage() {
   const programs = await getPrograms();
 
@@ -25,7 +27,7 @@ export default async function ProgrammesPage() {
     <main className="bg-white">
       <PageHeader
         title="Academic Programmes"
-        subtitle="From diploma to doctoral studies, we offer a range of programmes designed to equip you with the skills and knowledge for a successful career in IT."
+        subtitle="Explore the department’s Information Technology programmes and related student projects."
         crumbs={[
           { label: "Home", href: "/" },
           { label: "Programmes" },
@@ -45,10 +47,10 @@ export default async function ProgrammesPage() {
                 <BookOpen className="h-6 w-6" />
               </div>
               <h2 className="font-display text-xl font-bold text-forest-900">
-                {DEGREE_LABELS[program.degreeLevel]}
+                {program.title}
               </h2>
               <p className="mt-3 line-clamp-3 text-sm text-ink-soft">
-                {program.overview.split("\n")[0].substring(0, 150)}...
+                {program.overview.split("\n")[0]}
               </p>
               <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-forest-700 transition-colors group-hover:text-gold-600">
                 View Programme

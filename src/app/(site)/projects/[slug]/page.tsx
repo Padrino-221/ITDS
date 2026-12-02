@@ -263,6 +263,20 @@ export default async function ProjectDetailPage({
                   </div>
                 </div>
               ))}
+            {project.coSupervisors.length > 0 && (
+              <div className="rounded-xl border border-forest-100 bg-white p-5">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Co-supervisors</h2>
+                <ul className="mt-2 space-y-2">
+                  {project.coSupervisors.map((person) => (
+                    <li key={person.id}>
+                      <Link href={`/department-staff/${person.slug}`} className="font-semibold text-forest-900 hover:text-gold-600 hover:underline">
+                        {person.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </aside>
         </div>
       </section>

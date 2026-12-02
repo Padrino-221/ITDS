@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Mail, FolderOpen, Sparkles } from "lucide-react";
-import { Pagination } from "@/components/admin/ui";
-import { DEGREE_LABELS, getLecturerBySlug, getLecturerProjectsPage } from "@/lib/data";
+import { ArrowLeft, Mail, FolderOpen, Sparkles } from "lucide-react";
+import { PublishedProjectsTable } from "@/components/PublishedProjectsTable";
+import { getLecturerBySlug, getLecturerProjectsPage } from "@/lib/data";
 import { absoluteUrl, initials } from "@/lib/utils";
 
 // Always reflect the current SPMS profile state: a profile that is incomplete
@@ -154,36 +154,7 @@ export default async function LecturerProfilePage({
             <FolderOpen className="h-5 w-5 text-gold-600" />
             Supervised Project Works
           </h2>
-          <div className="mt-6 overflow-x-auto rounded-2xl border border-forest-100 bg-white">
-            <table className="w-full min-w-[32rem] text-left text-sm">
-              <thead className="bg-forest-50 text-xs font-semibold uppercase tracking-wider text-forest-800">
-                <tr>
-                  <th scope="col" className="px-5 py-4">Project title</th>
-                  <th scope="col" className="px-5 py-4">Degree level</th>
-                  <th scope="col" className="px-5 py-4">Academic year</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-forest-100">
-                {projects.map((project) => (
-                  <tr key={project.id} className="transition-colors hover:bg-forest-50/60">
-                    <th scope="row" className="w-3/5 px-5 py-4 font-semibold text-forest-950">
-                      <Link href={`/projects/${project.slug}`} className="group inline-flex items-center gap-2 hover:text-gold-600 hover:underline">
-                        <span>{project.title}</span>
-                        <ArrowRight className="h-4 w-4 shrink-0 text-gold-600" aria-hidden="true" />
-                      </Link>
-                    </th>
-                    <td className="px-5 py-4 text-ink-soft">{DEGREE_LABELS[project.degreeLevel]}</td>
-                    <td className="whitespace-nowrap px-5 py-4 text-ink-soft">{project.academicYear ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {totalPages > 1 && (
-            <div className="mt-5">
-              <Pagination page={page} totalPages={totalPages} basePath={`/lecturers/${lecturer.slug}`} />
-            </div>
-          )}
+          <PublishedProjectsTable projects={projects} page={page} totalPages={totalPages} basePath={`/lecturers/${lecturer.slug}`} />
         </section>
       )}
     </>

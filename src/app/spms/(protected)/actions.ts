@@ -1,6 +1,8 @@
 "use server";
 
 import { Resend } from "resend";
+import type { DegreeLevel } from "@prisma/client";
+import { coSupervisorRoles } from "@/lib/department-staff";
 import { prisma } from "@/lib/prisma";
 import {
   authenticateSpms,
@@ -131,6 +133,18 @@ async function uniqueProjectSlug(base: string): Promise<string> {
   return candidate;
 }
 
+async function readCoSupervisors(formData: FormData, degreeLevel: DegreeLevel) {
+  if (!formData.has("coSupervisorsIncluded")) return undefined;
+  const ids = [...new Set(formData.getAll("coSupervisorIds").map(String))];
+  if (degreeLevel !== "UNDERGRADUATE") return ids.length ? null : [];
+  if (ids.length === 0) return [];
+  const people = await prisma.departmentStaff.findMany({
+    where: { id: { in: ids }, role: { in: [...coSupervisorRoles] } },
+    select: { id: true },
+  });
+  return people.length === ids.length ? people : null;
+}
+
 export async function createSpmsProject(formData: FormData) {
   const session = await getSpmsSession();
   if (!session) redirect("/spms/login");
@@ -139,7 +153,7 @@ export async function createSpmsProject(formData: FormData) {
   const abstract = opt(formData, "abstract");
   const studentName = opt(formData, "studentName");
   const program = opt(formData, "program");
-  const degreeLevel = opt(formData, "degreeLevel");
+  const degreeLevel = (opt(formData, "degreeLevel") ?? "UNDERGRADUATE") as DegreeLevel;
   const academicYear = opt(formData, "academicYear");
   const objective = opt(formData, "objective");
   const groupMembers = opt(formData, "groupMembers");
@@ -147,6 +161,8 @@ export async function createSpmsProject(formData: FormData) {
   const documentUrl = opt(formData, "documentUrl");
   const documentName = opt(formData, "documentName");
   const researchAreaId = opt(formData, "researchAreaId");
+  const coSupervisors = await readCoSupervisors(formData, degreeLevel);
+  if (coSupervisors === null) return { error: "Select eligible co-supervisors for an undergraduate project." };
 
   const slug = await uniqueProjectSlug(title);
 
@@ -157,7 +173,7 @@ export async function createSpmsProject(formData: FormData) {
       abstract,
       studentName,
       program,
-      degreeLevel: (degreeLevel as any) || "UNDERGRADUATE",
+      degreeLevel,
       academicYear,
       supervisorId: session.id,
       objective,
@@ -167,6 +183,7 @@ export async function createSpmsProject(formData: FormData) {
       documentName,
       researchAreaId,
       published: true,
+      ...(coSupervisors && { coSupervisors: { connect: coSupervisors } }),
     },
   });
 
@@ -189,7 +206,7 @@ export async function updateSpmsProject(id: string, formData: FormData) {
   const abstract = opt(formData, "abstract");
   const studentName = opt(formData, "studentName");
   const program = opt(formData, "program");
-  const degreeLevel = opt(formData, "degreeLevel");
+  const degreeLevel = (opt(formData, "degreeLevel") ?? "UNDERGRADUATE") as DegreeLevel;
   const academicYear = opt(formData, "academicYear");
   const objective = opt(formData, "objective");
   const groupMembers = opt(formData, "groupMembers");
@@ -197,6 +214,8 @@ export async function updateSpmsProject(id: string, formData: FormData) {
   const documentUrl = opt(formData, "documentUrl");
   const documentName = opt(formData, "documentName");
   const researchAreaId = opt(formData, "researchAreaId");
+  const coSupervisors = await readCoSupervisors(formData, degreeLevel);
+  if (coSupervisors === null) return { error: "Select eligible co-supervisors for an undergraduate project." };
 
   // Clean up old document file when replaced
   const current = await prisma.project.findUnique({ where: { id }, select: { documentUrl: true } });
@@ -211,12 +230,13 @@ export async function updateSpmsProject(id: string, formData: FormData) {
       abstract,
       studentName,
       program,
-      degreeLevel: (degreeLevel as any) || "UNDERGRADUATE",
+      degreeLevel,
       academicYear,
       objective,
       groupMembers,
       githubLink,
       researchAreaId,
+      ...(coSupervisors && { coSupervisors: { set: coSupervisors } }),
       ...(documentUrl && { documentUrl }),
       ...(documentName && { documentName }),
     },

@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getPrograms, getProgramBySlug, DEGREE_LABELS } from "@/lib/data";
+import { getProgramBySlug, getProgrammeProjectsPage, DEGREE_LABELS } from "@/lib/data";
 import { ArrowLeft, BookOpen, Target, LayoutList, Mail } from "lucide-react";
+import { PublishedProjectsTable } from "@/components/PublishedProjectsTable";
+import { EmptyState } from "@/components/ui";
 import { absoluteUrl } from "@/lib/utils";
 
-type Props = { params: Promise<{ slug: string }> };
-
-export async function generateStaticParams() {
-  const programs = await getPrograms();
-  return programs.map((p) => ({ slug: p.slug }));
-}
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ page?: string | string[] }>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -57,16 +57,16 @@ function renderMarkdown(text: string) {
   });
 }
 
-export default async function ProgramPage({ params }: Props) {
-  const { slug } = await params;
+export default async function ProgramPage({ params, searchParams }: Props) {
+  const [{ slug }, { page: requestedPage }] = await Promise.all([params, searchParams]);
   const program = await getProgramBySlug(slug);
   if (!program) notFound();
+  const { projects, page, totalPages } = await getProgrammeProjectsPage(program.degreeLevel, requestedPage);
 
-  const degree = DEGREE_LABELS[program.degreeLevel];
   const programJsonLd = {
     "@context": "https://schema.org",
     "@type": "EducationalOccupationalProgram",
-    name: `${degree} Programme`,
+    name: program.title,
     url: absoluteUrl(`/programs/${program.slug}`),
     description: program.overview.split("\n")[0].substring(0, 300),
     educationalProgramMode: "onsite",
@@ -123,7 +123,7 @@ export default async function ProgramPage({ params }: Props) {
             All Programmes
           </Link>
           <h1 className="display-heading text-4xl font-extrabold tracking-tight sm:text-5xl">
-            {degree} Programme
+            {program.title}
           </h1>
         </div>
       </section>
@@ -131,7 +131,7 @@ export default async function ProgramPage({ params }: Props) {
       {/* Content */}
       <section className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="space-y-12">
-          {sections.map((section) => {
+          {sections.filter((section) => section.content.trim()).map((section) => {
             const Icon = section.icon;
             return (
               <div key={section.title}>
@@ -149,7 +149,18 @@ export default async function ProgramPage({ params }: Props) {
               </div>
             );
           })}
+          <a href="https://uenr.edu.gh/admission-details/" className="inline-flex text-sm font-semibold text-forest-800 underline underline-offset-4">
+            UENR admissions and programme enquiries
+          </a>
         </div>
+      </section>
+      <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8" aria-labelledby="programme-projects">
+        <h2 id="programme-projects" className="mb-4 font-display text-2xl font-bold text-forest-900">Projects in this programme</h2>
+        {projects.length ? (
+          <PublishedProjectsTable projects={projects} page={page} totalPages={totalPages} basePath={`/programs/${program.slug}`} />
+        ) : (
+          <EmptyState title="No published projects for this programme yet" />
+        )}
       </section>
     </main>
   );

@@ -3,6 +3,8 @@
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Upload, FileText, X, ExternalLink } from "lucide-react";
+import type { DepartmentStaffRole, Project } from "@prisma/client";
+import { staffRoleLabels } from "@/lib/department-staff";
 import { DEGREE_LABELS, SPMS_PROGRAMS } from "@/lib/data";
 import {
   AdminCard,
@@ -20,13 +22,19 @@ type ResearchArea = { id: string; title: string };
 export default function SpmsProjectForm({
   project,
   supervisors,
+  coSupervisors,
   researchAreas,
   academicYears,
   userRole,
   userEmail,
 }: {
-  project?: any;
+  project?: Pick<Project, "id" | "title" | "abstract" | "studentName" | "program" |
+    "degreeLevel" | "academicYear" | "supervisorId" | "objective" | "groupMembers" |
+    "githubLink" | "documentUrl" | "documentName" | "researchAreaId"> & {
+      coSupervisors: { id: string }[];
+    };
   supervisors: SupervisorOption[];
+  coSupervisors: { id: string; name: string; role: DepartmentStaffRole }[];
   researchAreas: ResearchArea[];
   academicYears: string[];
   userRole: string;
@@ -46,6 +54,8 @@ export default function SpmsProjectForm({
       ? { url: project.documentUrl, name: project.documentName ?? "document.pdf" }
       : null
   );
+  const [coSupervisorIds, setCoSupervisorIds] = useState(() => project?.coSupervisors.map(({ id }) => id) ?? []);
+  const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -99,6 +109,7 @@ export default function SpmsProjectForm({
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSubmitting(true);
+    setSubmitError("");
 
     const form = e.currentTarget;
     const formData = new FormData(form);
@@ -108,10 +119,13 @@ export default function SpmsProjectForm({
       formData.set("documentName", uploadedFile.name);
     }
 
-    if (project) {
-      await updateSpmsProject(project.id, formData);
-    } else {
-      await createSpmsProject(formData);
+    try {
+      const result = project
+        ? await updateSpmsProject(project.id, formData)
+        : await createSpmsProject(formData);
+      if (result?.error) setSubmitError(result.error);
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -123,6 +137,11 @@ export default function SpmsProjectForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {submitError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{submitError}</p>}
+      <input type="hidden" name="coSupervisorsIncluded" value="1" />
+      {degreeLevel === "UNDERGRADUATE" && coSupervisorIds.map((id) => (
+        <input key={id} type="hidden" name="coSupervisorIds" value={id} />
+      ))}
       {/* Section 1: Project Details */}
       <AdminCard title="Project Details">
         <div className="space-y-4">
@@ -244,6 +263,47 @@ export default function SpmsProjectForm({
       </AdminCard>
 
       {/* Section 2: Document Upload */}
+      {degreeLevel === "UNDERGRADUATE" && (
+        <AdminCard title="Co-supervisors">
+          <div className="space-y-3">
+            <label className="block text-sm font-semibold text-forest-950" htmlFor="co-supervisor">
+              Add a research assistant or IT laboratory technician
+            </label>
+            <select
+              id="co-supervisor"
+              value=""
+              disabled={!coSupervisors.some(({ id }) => !coSupervisorIds.includes(id))}
+              onChange={({ target }) => {
+                const id = target.value;
+                if (id) setCoSupervisorIds((current) => [...current, id]);
+              }}
+              className="w-full rounded-lg border border-forest-200 bg-white px-3.5 py-2.5 text-sm"
+            >
+              <option value="">{coSupervisors.length ? "Select a co-supervisor" : "No eligible staff profiles"}</option>
+              {coSupervisors.filter(({ id }) => !coSupervisorIds.includes(id)).map((person) => (
+                <option key={person.id} value={person.id}>{person.name} · {staffRoleLabels[person.role]}</option>
+              ))}
+            </select>
+            {coSupervisorIds.length > 0 && (
+              <ul className="flex flex-wrap gap-2">
+                {coSupervisorIds.map((id) => {
+                  const name = coSupervisors.find((person) => person.id === id)?.name ?? "Unavailable staff profile";
+                  return (
+                    <li key={id}>
+                      <button type="button" onClick={() => setCoSupervisorIds((current) => current.filter((value) => value !== id))}
+                        className="inline-flex items-center gap-2 rounded-lg bg-forest-50 px-3 py-2 text-sm text-forest-900"
+                        aria-label={`Remove ${name}`}>
+                        {name} <X aria-hidden="true" className="h-4 w-4" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </AdminCard>
+      )}
+
       <AdminCard title="Project Document" action={<span className="text-xs text-ink-soft">PDF only, max 20MB</span>}>
         {uploadedFile ? (
           <div className="flex items-center gap-3 rounded-lg border border-forest-200 bg-forest-50 p-4">

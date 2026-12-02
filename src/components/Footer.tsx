@@ -29,6 +29,7 @@ const footerLinks = {
     { label: "News & Events", href: "/news" },
     { label: "Research Areas", href: "/research" },
     { label: "Lecturers", href: "/lecturers" },
+    { label: "Department Staff", href: "/department-staff" },
     { label: "Gallery", href: "/gallery" },
     { label: "Contact", href: "/contact" },
   ],

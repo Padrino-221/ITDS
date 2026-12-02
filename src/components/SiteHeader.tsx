@@ -34,6 +34,7 @@ const NAV: NavItem[] = [
     ],
   },
   { label: "Lecturers", href: "/lecturers" },
+  { label: "Department Staff", href: "/department-staff" },
   { label: "E-Learning", href: "/learn" },
 ];
 

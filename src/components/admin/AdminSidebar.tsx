@@ -69,6 +69,7 @@ const sections: Array<{
   {
     label: "System",
     items: [
+      { href: "/staff-panel/department-staff", label: "Department Staff", icon: Users, adminOnly: true },
       { href: "/staff-panel/users", label: "Users", icon: Users, adminOnly: true },
       { href: "/staff-panel/settings", label: "Site Settings", icon: Gear },
     ],

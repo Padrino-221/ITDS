@@ -88,6 +88,7 @@ model Project {
   degreeLevel  DegreeLevel @default(UNDERGRADUATE)
   academicYear String?
   image        String?
+  coSupervisors DepartmentStaff[] @relation("StaffCoSupervision")
   supervisorId String?
   supervisor   Supervisor? @relation(fields: [supervisorId], references: [id], onDelete: SetNull)
   published    Boolean     @default(true)
@@ -102,6 +103,23 @@ model Project {
   createdAt    DateTime    @default(now())
 
   @@index([researchAreaId])
+}
+
+enum DepartmentStaffRole {
+  RESEARCH_ASSISTANT
+  LAB_TECHNICIAN
+  DEPARTMENT_ADMINISTRATOR
+}
+
+model DepartmentStaff {
+  id        String              @id @default(cuid())
+  slug      String              @unique
+  name      String
+  role      DepartmentStaffRole
+  bio       String?
+  photo     String?
+  published Boolean             @default(false)
+  projects  Project[]           @relation("StaffCoSupervision")
 }
 
 model ResearchArea {

@@ -30,9 +30,6 @@ import {
 import { getGallery, getNewsPosts, getProjects, getResearchAreas } from "@/lib/data";
 import { cn, SITE_URL } from "@/lib/utils";
 
-// Refresh content after direct database imports, which bypass the staff panel.
-export const revalidate = 60;
-
 export const metadata: Metadata = {
   title: {
     absolute: "ITDS | UENR — Department of Information Technology & Decision Sciences",
