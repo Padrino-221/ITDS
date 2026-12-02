@@ -153,7 +153,9 @@ export async function requireRole(
 ): Promise<SessionUser> {
   const user = await getSession();
   if (!user) redirect(loginPath);
-  if (!roles.includes(user.role)) redirect("/staff-panel");
+  if (!roles.includes(user.role)) {
+    redirect(user.role === "LECTURER" ? "/learn/author" : "/staff-panel");
+  }
   return user;
 }
 

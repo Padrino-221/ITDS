@@ -2,6 +2,7 @@ import { cache } from "react";
 import type { DegreeLevel, Supervisor } from "@prisma/client";
 import { pagination } from "./utils";
 import { prisma } from "./prisma";
+import { compareLecturerNames } from "./lecturer-order";
 
 export const DEGREE_LABELS: Record<DegreeLevel, string> = {
   UNDERGRADUATE: "Undergraduate",
@@ -196,6 +197,19 @@ export const getLecturers = cache(async (): Promise<PublicLecturer[]> => {
   });
   return supervisors.map(toPublicLecturer);
 });
+
+/**
+ * Fetch all SPMS supervisors formatted with their honorific title and sorted
+ * consistently (Prof -> Dr. -> other titles/names alphabetically).
+ */
+export async function getSortedSupervisorOptions(): Promise<{ id: string; name: string }[]> {
+  const supervisors = await prisma.supervisor.findMany({
+    select: { id: true, name: true, userTitle: true },
+  });
+  return supervisors
+    .map((person) => ({ id: person.id, name: formatSupervisorName(person) }))
+    .sort(compareLecturerNames);
+}
 
 export const getLecturerBySlug = cache(async (slug: string): Promise<PublicLecturer | null> => {
   const supervisor = await prisma.supervisor.findUnique({

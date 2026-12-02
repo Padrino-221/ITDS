@@ -5,6 +5,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   BookOpen,
+  ClipboardList,
   FolderOpen,
   KeyRound,
   Plus,
@@ -31,6 +32,7 @@ const lecturerItems = [
 ];
 
 const adminItems = [
+  { href: "/spms/records", label: "Academic Year Records", icon: ClipboardList },
   { href: "/spms/users", label: "Users", icon: Users },
   { href: "/spms/settings", label: "Settings", icon: Gear },
 ];

@@ -8,19 +8,22 @@ import { UNRECORDED } from "@/lib/spms-records";
 import { DEGREE_LABELS } from "@/lib/data";
 
 type AcademicYear = { academicYear: string | null };
+type SupervisorOption = { id: string; name: string };
 
 export default function ProjectsFilter({
   academicYears,
+  supervisors,
   initialSearch,
   initialYear,
   initialDegree,
-  supervisor,
+  initialSupervisor = "",
 }: {
   academicYears: AcademicYear[];
+  supervisors?: SupervisorOption[];
   initialSearch: string;
   initialYear: string;
   initialDegree: string;
-  supervisor?: string;
+  initialSupervisor?: string;
 }) {
   const router = useRouter();
 
@@ -39,6 +42,23 @@ export default function ProjectsFilter({
     ...Object.entries(DEGREE_LABELS).map(([value, label]) => ({ value, label })),
   ];
 
+  const supervisorOptions = supervisors
+    ? [
+        { value: "", label: "All Lecturers" },
+        ...supervisors.map((s) => ({ value: s.id, label: s.name })),
+      ]
+    : undefined;
+  if (
+    supervisorOptions &&
+    initialSupervisor &&
+    !supervisorOptions.some(({ value }) => value === initialSupervisor)
+  ) {
+    supervisorOptions.push({
+      value: initialSupervisor,
+      label: initialSupervisor === UNRECORDED ? "Unassigned" : initialSupervisor,
+    });
+  }
+
   const handleSubmit = useCallback(
     (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
@@ -47,13 +67,14 @@ export default function ProjectsFilter({
       const search = (form.get("search") as string) || "";
       const year = (form.get("year") as string) || "";
       const degree = (form.get("degree") as string) || "";
+      const supervisor = (form.get("supervisor") as string) || initialSupervisor;
       if (search) params.set("search", search);
       if (year) params.set("year", year);
       if (degree) params.set("degree", degree);
       if (supervisor) params.set("supervisor", supervisor);
       router.push(`/spms/projects?${params.toString()}`);
     },
-    [router, supervisor]
+    [router, initialSupervisor]
   );
 
   return (
@@ -79,6 +100,15 @@ export default function ProjectsFilter({
         placeholder="All Degrees"
         className="w-44"
       />
+      {supervisorOptions && (
+        <Select
+          name="supervisor"
+          defaultValue={initialSupervisor}
+          options={supervisorOptions}
+          placeholder="All Lecturers"
+          className="w-52"
+        />
+      )}
       <PrimaryButton type="submit">Filter</PrimaryButton>
     </form>
   );

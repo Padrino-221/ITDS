@@ -1,3 +1,4 @@
+import { getSortedSupervisorOptions } from "@/lib/data";
 import { coSupervisorRoles } from "@/lib/department-staff";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -21,7 +22,7 @@ export default async function EditSpmsProjectPage({
   if (!project || (user.role !== "ADMIN" && project.supervisorId !== user.id)) notFound();
 
   const [supervisors, researchAreas, academicYears, coSupervisors] = await Promise.all([
-    prisma.supervisor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    getSortedSupervisorOptions(),
     prisma.researchArea.findMany({ orderBy: { order: "asc" } }),
     prisma.setting.findMany({
       where: { key: { startsWith: "spms_year_" } },

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AdminCard, AdminPageHeader, DataTable, PrimaryButton, SecondaryLink } from "@/components/admin/ui";
-import { formatSupervisorName } from "@/lib/data";
+import { getSortedSupervisorOptions } from "@/lib/data";
 import { prisma } from "@/lib/prisma";
 import { requireSpmsAdmin } from "@/lib/spms-auth";
 import { pagination } from "@/lib/utils";
@@ -14,7 +14,7 @@ export default async function SpmsRecordsPage({ searchParams }: {
   await requireSpmsAdmin();
   const params = await searchParams;
   const [supervisors, configuredYears, academicYears, counts] = await Promise.all([
-    prisma.supervisor.findMany({ orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true, name: true, userTitle: true } }),
+    getSortedSupervisorOptions(),
     prisma.setting.findMany({ where: { key: { startsWith: "spms_year_" } }, select: { value: true } }),
     prisma.academicYear.findMany({ select: { year: true } }),
     prisma.project.groupBy({ by: ["supervisorId", "academicYear"], _count: { _all: true } }),
@@ -37,7 +37,7 @@ export default async function SpmsRecordsPage({ searchParams }: {
     totals.set(key, (totals.get(key) ?? 0) + _count._all);
   }
 
-  const people = supervisors.map((person) => ({ id: person.id, name: formatSupervisorName(person) }));
+  const people = [...supervisors];
   if (counts.some(({ supervisorId }) => !supervisorId)) people.push({ id: UNRECORDED, name: "Unassigned" });
 
   const rows = people.filter(({ id }) => !supervisor || id === supervisor).flatMap((person) =>

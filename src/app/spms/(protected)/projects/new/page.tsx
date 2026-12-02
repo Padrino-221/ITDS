@@ -1,3 +1,4 @@
+import { getSortedSupervisorOptions } from "@/lib/data";
 import { coSupervisorRoles } from "@/lib/department-staff";
 import { prisma } from "@/lib/prisma";
 import { requireSpmsAuth } from "@/lib/spms-auth";
@@ -9,7 +10,7 @@ export default async function NewSpmsProjectPage() {
   const user = await requireSpmsAuth();
 
   const [supervisors, researchAreas, academicYears, coSupervisors] = await Promise.all([
-    prisma.supervisor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    getSortedSupervisorOptions(),
     prisma.researchArea.findMany({ orderBy: { order: "asc" } }),
     prisma.setting.findMany({
       where: { key: { startsWith: "spms_year_" } },

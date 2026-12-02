@@ -149,14 +149,14 @@ export async function createSpmsProject(formData: FormData) {
   const session = await getSpmsSession();
   if (!session) redirect("/spms/login");
 
-  const title = str(formData, "title");
+  const title = str(formData, "title").toUpperCase();
   const abstract = opt(formData, "abstract");
-  const studentName = opt(formData, "studentName");
+  const studentName = opt(formData, "studentName")?.toUpperCase() ?? null;
   const program = opt(formData, "program");
   const degreeLevel = (opt(formData, "degreeLevel") ?? "UNDERGRADUATE") as DegreeLevel;
   const academicYear = opt(formData, "academicYear");
   const objective = opt(formData, "objective");
-  const groupMembers = opt(formData, "groupMembers");
+  const groupMembers = opt(formData, "groupMembers")?.toUpperCase() ?? null;
   const githubLink = opt(formData, "githubLink");
   const documentUrl = opt(formData, "documentUrl");
   const documentName = opt(formData, "documentName");
@@ -202,14 +202,14 @@ export async function updateSpmsProject(id: string, formData: FormData) {
     }
   }
 
-  const title = str(formData, "title");
+  const title = str(formData, "title").toUpperCase();
   const abstract = opt(formData, "abstract");
-  const studentName = opt(formData, "studentName");
+  const studentName = opt(formData, "studentName")?.toUpperCase() ?? null;
   const program = opt(formData, "program");
   const degreeLevel = (opt(formData, "degreeLevel") ?? "UNDERGRADUATE") as DegreeLevel;
   const academicYear = opt(formData, "academicYear");
   const objective = opt(formData, "objective");
-  const groupMembers = opt(formData, "groupMembers");
+  const groupMembers = opt(formData, "groupMembers")?.toUpperCase() ?? null;
   const githubLink = opt(formData, "githubLink");
   const documentUrl = opt(formData, "documentUrl");
   const documentName = opt(formData, "documentName");

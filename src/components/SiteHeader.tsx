@@ -34,10 +34,12 @@ const NAV: NavItem[] = [
     ],
   },
   {
-    label: "People",
+    label: "Staff",
+    href: "/department-staff",
     children: [
       { label: "Lecturers", href: "/lecturers" },
-      { label: "Department Staff", href: "/department-staff" },
+      { label: "Lab Technicians", href: "/department-staff#lab-technicians" },
+      { label: "Research Assistants", href: "/department-staff#research-assistants" },
     ],
   },
   { label: "E-Learning", href: "/learn" },
@@ -105,9 +107,14 @@ export default function SiteHeader({
           <nav aria-label="Main navigation" className="hidden shrink-0 items-center gap-0.5 min-[1100px]:flex">
             {NAV.map((item) =>
               item.children ? (
-                <div key={item.label} className="group relative">
-                  <button className="flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-semibold text-ink transition-colors hover:bg-forest-50 hover:text-forest-800">
-                    {item.label}
+                <div key={item.label} className="group relative flex items-center">
+                  {item.href && (
+                    <Link href={item.href} className="whitespace-nowrap rounded-lg py-2 pl-2.5 pr-0.5 text-sm font-semibold text-ink hover:text-forest-800" aria-current={pathname === item.href ? "page" : undefined}>
+                      {item.label}
+                    </Link>
+                  )}
+                  <button type="button" aria-label={item.href ? `Show ${item.label.toLowerCase()} links` : undefined} className="flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-semibold text-ink transition-colors hover:bg-forest-50 hover:text-forest-800">
+                    {!item.href && item.label}
                     <ChevronDown className="h-3.5 w-3.5 transition-transform group-hover:rotate-180 group-focus-within:rotate-180" />
                   </button>
                   <div className="invisible absolute left-0 top-full z-50 w-56 translate-y-1 rounded-xl border border-forest-100 bg-white p-1.5 opacity-0 transition-all duration-200 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
@@ -167,12 +174,18 @@ export default function SiteHeader({
               {NAV.map((item) =>
                 item.children ? (
                   <div key={item.label}>
-                    <button
+                    <div className="flex items-stretch">
+                      {item.href && (
+                        <Link href={item.href} onClick={() => setOpen(false)} className="flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold text-ink hover:bg-forest-50">
+                          {item.label}
+                        </Link>
+                      )}
+                    <button type="button" aria-label={item.href ? `Show ${item.label.toLowerCase()} links` : undefined}
                       aria-expanded={Boolean(mobileChildren[item.label])}
                       onClick={() => toggleChild(item.label)}
-                      className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold text-ink hover:bg-forest-50"
+                      className={cn("flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold text-ink hover:bg-forest-50", !item.href && "w-full")}
                     >
-                      {item.label}
+                      {!item.href && item.label}
                       <ChevronDown
                         className={cn(
                           "h-4 w-4 transition-transform",
@@ -180,6 +193,7 @@ export default function SiteHeader({
                         )}
                       />
                     </button>
+                    </div>
                     {mobileChildren[item.label] && (
                       <div className="ml-3 border-l-2 border-forest-100 pl-3">
                         {item.children.map((child) => (

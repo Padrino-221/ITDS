@@ -3,7 +3,7 @@ import { DegreeLevel, type Prisma } from "@prisma/client";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireSpmsAuth } from "@/lib/spms-auth";
-import { DEGREE_LABELS } from "@/lib/data";
+import { DEGREE_LABELS, formatSupervisorName, getSortedSupervisorOptions } from "@/lib/data";
 import {
   AdminPageHeader,
   DataTable,
@@ -82,7 +82,7 @@ export default async function SpmsProjectsPage({
         documentUrl: true,
         githubLink: true,
         createdAt: true,
-        supervisor: { select: { name: true } },
+        supervisor: { select: { name: true, userTitle: true } },
       },
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * PAGE_SIZE,
@@ -93,13 +93,16 @@ export default async function SpmsProjectsPage({
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-  // Get unique academic years for filter
-  const academicYears = await prisma.project.findMany({
-    select: { academicYear: true },
-    distinct: ["academicYear"],
-    where: isAdmin ? {} : { supervisorId: user.id },
-    orderBy: { academicYear: "desc" },
-  });
+  // Get unique academic years and (for admins) lecturers for filters
+  const [academicYears, supervisors] = await Promise.all([
+    prisma.project.findMany({
+      select: { academicYear: true },
+      distinct: ["academicYear"],
+      where: isAdmin ? {} : { supervisorId: user.id },
+      orderBy: { academicYear: "desc" },
+    }),
+    isAdmin ? getSortedSupervisorOptions() : Promise.resolve(undefined),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -119,10 +122,11 @@ export default async function SpmsProjectsPage({
       {/* Filters */}
       <ProjectsFilter
         academicYears={academicYears}
+        supervisors={supervisors}
         initialSearch={params.search ?? ""}
         initialYear={params.year ?? ""}
         initialDegree={params.degree ?? ""}
-        supervisor={isAdmin ? params.supervisor : undefined}
+        initialSupervisor={isAdmin ? params.supervisor ?? "" : undefined}
       />
 
       {/* Projects table */}
@@ -171,7 +175,8 @@ export default async function SpmsProjectsPage({
                 {
                   key: "supervisor",
                   header: "Supervisor",
-                  cell: (project: (typeof projects)[number]) => project.supervisor?.name ?? "—",
+                  cell: (project: (typeof projects)[number]) =>
+                    project.supervisor ? formatSupervisorName(project.supervisor) : "—",
                 },
               ]
             : []),

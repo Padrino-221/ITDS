@@ -1,3 +1,4 @@
+import { compareLecturerNames } from "@/lib/lecturer-order";
 import { PageHeader, EmptyState } from "@/components/ui";
 import { LecturerCard } from "@/components/cards";
 import { getLecturers } from "@/lib/data";
@@ -20,26 +21,8 @@ export const metadata = {
 // their profile is complete and disappear as soon as it is not.
 export const dynamic = "force-dynamic";
 
-const nameOrder = new Intl.Collator("en", { sensitivity: "base" });
-const honorifics = /^(?:(?:professor|prof|doctor|dr|mrs|mr|ms|miss)\.?\s+)+/i;
-
-function lecturerSortKey(displayName: string) {
-  const name = displayName.trim();
-  const rank = /^(?:professor|prof)\.?\s/i.test(name)
-    ? 0
-    : /^(?:doctor|dr)\.?\s/i.test(name)
-      ? 1
-      : 2;
-
-  return { rank, name: name.replace(honorifics, "") };
-}
-
 export default async function LecturersPage() {
-  const lecturers = (await getLecturers()).toSorted((first, second) => {
-    const a = lecturerSortKey(first.name);
-    const b = lecturerSortKey(second.name);
-    return a.rank - b.rank || nameOrder.compare(a.name, b.name);
-  });
+  const lecturers = (await getLecturers()).toSorted(compareLecturerNames);
 
   return (
     <>

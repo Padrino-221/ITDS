@@ -656,7 +656,12 @@ image: img("hero/slide3.jpg"),
   ];
 
   for (const p of projects) {
-    const { supervisor, ...data } = p;
+    const { supervisor, ...fields } = p;
+    const data = {
+      ...fields,
+      title: fields.title.toUpperCase(),
+      studentName: fields.studentName?.toUpperCase(),
+    };
     if (bootstrap) {
       const existing = await prisma.project.findUnique({ where: { slug: p.slug } });
       if (existing) continue;
