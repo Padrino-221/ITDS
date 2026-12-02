@@ -269,21 +269,21 @@ export default function SpmsProjectForm({
             <label className="block text-sm font-semibold text-forest-950" htmlFor="co-supervisor">
               Add a research assistant or IT laboratory technician
             </label>
-            <select
+            <Select
               id="co-supervisor"
               value=""
               disabled={!coSupervisors.some(({ id }) => !coSupervisorIds.includes(id))}
-              onChange={({ target }) => {
-                const id = target.value;
+              onChange={(id) => {
                 if (id) setCoSupervisorIds((current) => [...current, id]);
               }}
-              className="w-full rounded-lg border border-forest-200 bg-white px-3.5 py-2.5 text-sm"
-            >
-              <option value="">{coSupervisors.length ? "Select a co-supervisor" : "No eligible staff profiles"}</option>
-              {coSupervisors.filter(({ id }) => !coSupervisorIds.includes(id)).map((person) => (
-                <option key={person.id} value={person.id}>{person.name} · {staffRoleLabels[person.role]}</option>
-              ))}
-            </select>
+              placeholder={coSupervisors.length ? "Select a co-supervisor" : "No eligible staff profiles"}
+              options={coSupervisors
+                .filter(({ id }) => !coSupervisorIds.includes(id))
+                .map((person) => ({
+                  value: person.id,
+                  label: `${person.name} · ${staffRoleLabels[person.role]}`,
+                }))}
+            />
             {coSupervisorIds.length > 0 && (
               <ul className="flex flex-wrap gap-2">
                 {coSupervisorIds.map((id) => {

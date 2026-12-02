@@ -1,63 +1,98 @@
-import { ImageUpload } from "@/components/admin/ImageUpload";
+import Image from "next/image";
+import { Users } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
-import { staffRoleLabels } from "@/lib/department-staff";
 import { prisma } from "@/lib/prisma";
-import { saveDepartmentStaff } from "./actions";
+import { initials } from "@/lib/utils";
+import { staffRoleLabels } from "@/lib/department-staff";
+import {
+  AdminPageHeader,
+  DataTable,
+  StatusBadge,
+} from "@/components/admin/ui";
+import DeleteButton from "@/components/admin/DeleteButton";
+import DepartmentStaffModal from "@/components/admin/DepartmentStaffModal";
+import { deleteDepartmentStaff, saveDepartmentStaff } from "./actions";
 
 export default async function DepartmentStaffAdminPage() {
   await requireAdmin();
-  const [staff, projects] = await Promise.all([
-    prisma.departmentStaff.findMany({ include: { projects: { select: { id: true } } }, orderBy: { name: "asc" } }),
-    prisma.project.findMany({
-      where: { degreeLevel: "UNDERGRADUATE" },
-      select: { id: true, title: true, academicYear: true },
-      orderBy: [{ academicYear: "desc" }, { title: "asc" }],
-    }),
-  ]);
-  const field = "mt-1 block w-full rounded-lg border border-forest-200 bg-white px-3 py-2";
+  const staff = await prisma.departmentStaff.findMany({
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+  });
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl font-bold text-forest-950">Department Staff</h1>
-      {[null, ...staff].map((person) => (
-        <details key={person?.id ?? "new"} open={!person} className="rounded-xl border border-forest-100 bg-white p-5">
-          <summary className="cursor-pointer font-semibold text-forest-950">
-            {person ? person.name + " · " + staffRoleLabels[person.role] : "Add a staff member"}
-          </summary>
-          <form action={saveDepartmentStaff.bind(null, person?.id ?? null)} className="mt-5 grid gap-5 sm:grid-cols-2">
-            <label className="block text-sm font-medium">Name
-              <input name="name" required minLength={2} maxLength={160} defaultValue={person?.name} className={field} />
-            </label>
-            <label className="block text-sm font-medium">Role
-              <select name="role" defaultValue={person?.role ?? "RESEARCH_ASSISTANT"} className={field}>
-                {Object.entries(staffRoleLabels).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
-              </select>
-            </label>
-            <label className="block text-sm font-medium">Biography
-              <textarea name="bio" maxLength={6000} rows={5} className={field} defaultValue={person?.bio ?? ""} />
-            </label>
-            <ImageUpload name="photo" label="Profile photo" defaultValue={person?.photo ?? undefined} />
-            <fieldset className="sm:col-span-2">
-              <legend className="text-sm font-medium">Co-supervised projects</legend>
-              <p className="mt-1 text-sm text-ink-soft">Select undergraduate projects for research assistants and laboratory technicians.</p>
-              {projects.length === 0 ? <p className="mt-2 text-sm text-ink-soft">No undergraduate projects available.</p> : (
-                <div className="mt-2 max-h-48 space-y-2 overflow-y-auto rounded-lg border border-forest-100 p-3">
-                  {projects.map((project) => (
-                    <label key={project.id} className="flex items-start gap-2 text-sm">
-                      <input type="checkbox" name="projectIds" value={project.id} defaultChecked={person?.projects.some(({ id }) => id === project.id)} className="mt-1" />
-                      <span>{project.title}{project.academicYear && " · " + project.academicYear}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
-            </fieldset>
-            <div className="flex flex-wrap items-center justify-between gap-4 sm:col-span-2">
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="published" defaultChecked={person?.published} /> Show on the public website</label>
-              <button type="submit" className="rounded-lg bg-forest-800 px-4 py-2 text-sm font-semibold text-white">Save profile</button>
-            </div>
-          </form>
-        </details>
-      ))}
+      <AdminPageHeader
+        title="Department Staff"
+        description="Create directory profiles for non-lecturing staff. Profiles are not linked to projects."
+        action={<DepartmentStaffModal action={saveDepartmentStaff.bind(null, null)} />}
+      />
+
+      <DataTable
+        rows={staff}
+        getKey={(person) => person.id}
+        emptyMessage="No staff profiles yet. Add one to show it on the public website."
+        columns={[
+          {
+            key: "name",
+            header: "Name",
+            cell: (person) => (
+              <div className="flex items-center gap-3">
+                {person.photo ? (
+                  <Image
+                    src={person.photo}
+                    alt=""
+                    width={40}
+                    height={40}
+                    className="h-10 w-10 rounded-full object-cover object-top"
+                  />
+                ) : (
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-forest-50 text-xs font-bold text-forest-600">
+                    {initials(person.name)}
+                  </span>
+                )}
+                <span className="font-semibold text-forest-900">{person.name}</span>
+              </div>
+            ),
+          },
+          {
+            key: "role",
+            header: "Role",
+            cell: (person) => (
+              <span className="text-ink-soft">{staffRoleLabels[person.role]}</span>
+            ),
+          },
+          {
+            key: "published",
+            header: "Visibility",
+            cell: (person) => <StatusBadge active={person.published} />,
+          },
+          {
+            key: "actions",
+            header: "Actions",
+            align: "right",
+            cell: (person) => (
+              <div className="flex justify-end gap-2">
+                <DepartmentStaffModal
+                  action={saveDepartmentStaff.bind(null, person.id)}
+                  person={person}
+                />
+                <DeleteButton
+                  action={deleteDepartmentStaff.bind(null, person.id)}
+                  confirmText={`Remove ${person.name} from the staff directory? This cannot be undone.`}
+                  label=""
+                  className="inline-flex items-center justify-center rounded-lg border border-red-200 bg-white p-1.5 text-red-600 transition-colors hover:bg-red-600 hover:text-white disabled:opacity-50"
+                />
+              </div>
+            ),
+          },
+        ]}
+      />
+
+      <p className="flex items-center gap-2 text-xs text-ink-soft">
+        <Users aria-hidden="true" className="h-4 w-4 text-gold-600" />
+        Published profiles appear on the staff directory. The department administrator is also
+        featured on the About page.
+      </p>
     </div>
   );
 }

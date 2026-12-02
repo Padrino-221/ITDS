@@ -11,8 +11,18 @@ const staffFields = z.object({
   name: z.string().trim().min(2).max(160),
   role: z.enum(["RESEARCH_ASSISTANT", "LAB_TECHNICIAN", "DEPARTMENT_ADMINISTRATOR"]),
   bio: z.string().trim().max(6000),
-  photo: z.string().regex(/^(?:\/uploads\/[\w.-]+)?$/),
+  photo: z
+    .string()
+    .max(500)
+    .regex(/^(?:\/(?:uploads|images)\/[\w.% -]+)?$/, "Upload a profile photo to continue."),
 });
+
+function revalidateStaff() {
+  revalidatePath("/staff-panel/department-staff");
+  revalidatePath("/department-staff");
+  revalidatePath("/department-staff/[slug]", "page");
+  revalidatePath("/about");
+}
 
 export async function saveDepartmentStaff(id: string | null, form: FormData) {
   await requireAdmin();
@@ -22,9 +32,6 @@ export async function saveDepartmentStaff(id: string | null, form: FormData) {
     bio: form.get("bio"),
     photo: form.get("photo"),
   });
-  const projectIds = fields.role === "DEPARTMENT_ADMINISTRATOR"
-    ? []
-    : [...new Set(z.array(z.string()).parse(form.getAll("projectIds")))];
   const data = {
     ...fields,
     bio: fields.bio || null,
@@ -32,22 +39,18 @@ export async function saveDepartmentStaff(id: string | null, form: FormData) {
     published: form.get("published") === "on",
   };
 
-  await prisma.$transaction(async (tx) => {
-    const projects = await tx.project.findMany({
-      where: { id: { in: projectIds }, degreeLevel: "UNDERGRADUATE" },
-      select: { id: true },
-    });
-    if (projects.length !== projectIds.length) throw new Error("Select valid undergraduate projects.");
-    if (id) {
-      await tx.departmentStaff.update({ where: { id }, data: { ...data, projects: { set: projects } } });
-    } else {
-      const slug = `${slugify(fields.name) || "staff"}-${randomUUID().slice(0, 8)}`;
-      await tx.departmentStaff.create({ data: { ...data, slug, projects: { connect: projects } } });
-    }
-  });
+  if (id) {
+    await prisma.departmentStaff.update({ where: { id }, data });
+  } else {
+    const slug = `${slugify(fields.name) || "staff"}-${randomUUID().slice(0, 8)}`;
+    await prisma.departmentStaff.create({ data: { ...data, slug } });
+  }
 
-  revalidatePath("/staff-panel/department-staff");
-  revalidatePath("/department-staff");
-  revalidatePath("/department-staff/[slug]", "page");
-  revalidatePath("/projects/[slug]", "page");
+  revalidateStaff();
+}
+
+export async function deleteDepartmentStaff(id: string) {
+  await requireAdmin();
+  await prisma.departmentStaff.delete({ where: { id } });
+  revalidateStaff();
 }

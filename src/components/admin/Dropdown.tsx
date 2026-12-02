@@ -114,21 +114,25 @@ export function DropdownMenuButton({
 // ------------------------------------------------------------------
 
 export function Select({
+  id,
   name,
   options,
   defaultValue = "",
   placeholder = "Select an option",
   required,
+  disabled,
   size = "md",
   className,
   value,
   onChange,
 }: {
+  id?: string;
   name?: string;
   options: Array<{ value: string; label: string }>;
   defaultValue?: string;
   placeholder?: string;
   required?: boolean;
+  disabled?: boolean;
   size?: "sm" | "md";
   className?: string;
   value?: string;
@@ -192,6 +196,7 @@ export function Select({
   }, [open, highlight]);
 
   const openSelect = () => {
+    if (disabled) return;
     const index = options.findIndex((o) => o.value === current);
     setHighlight(index >= 0 ? index : 0);
     // Position the portal listbox below the trigger button
@@ -289,17 +294,19 @@ export function Select({
     >
       <button
         type="button"
-        id={triggerId}
+        id={id ?? triggerId}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
+        disabled={disabled}
         onClick={() => (open ? setOpen(false) : openSelect())}
         onKeyDown={handleKeyDown}
         className={cn(
           "flex w-full items-center justify-between gap-2 rounded-lg border border-forest-200 bg-white text-ink transition-colors focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20",
           size === "sm" ? "px-3 py-1.5 text-xs" : "px-3.5 py-2.5 text-sm",
           open && "border-forest-500 ring-2 ring-forest-500/20",
-          !selected && "text-ink-soft/70"
+          !selected && "text-ink-soft/70",
+          disabled && "cursor-not-allowed bg-forest-50 opacity-60"
         )}
       >
         <span className="truncate text-left">{selected ? selected.label : placeholder}</span>

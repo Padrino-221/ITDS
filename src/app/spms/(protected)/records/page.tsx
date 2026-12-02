@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AdminCard, AdminPageHeader, DataTable, PrimaryButton, SecondaryLink } from "@/components/admin/ui";
+import { Select } from "@/components/admin/Dropdown";
 import { getSortedSupervisorOptions } from "@/lib/data";
 import { prisma } from "@/lib/prisma";
 import { requireSpmsAdmin } from "@/lib/spms-auth";
@@ -49,25 +50,37 @@ export default async function SpmsRecordsPage({ searchParams }: {
     })
   );
   const { page, totalPages, skip } = pagination(params.page, rows.length, 20);
-  const control = "mt-1 block w-full rounded-lg border border-forest-200 bg-white px-3 py-2 text-sm";
 
   return (
     <div className="space-y-6">
       <AdminPageHeader title="Academic Year Records" description="Project totals by supervisor and academic year." action={<SecondaryLink href="/spms/dashboard">Back to dashboard</SecondaryLink>} />
       <AdminCard title="Filters">
         <form method="get" className="flex flex-wrap items-end gap-4">
-          <label className="min-w-48 flex-1 text-sm font-semibold">Supervisor
-            <select name="supervisor" defaultValue={supervisor ?? ""} className={control}>
-              <option value="">All supervisors</option>
-              {people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-            </select>
-          </label>
-          <label className="min-w-40 flex-1 text-sm font-semibold">Academic year
-            <select name="year" defaultValue={year ?? ""} className={control}>
-              <option value="">All years</option>
-              {years.map((value) => <option key={value} value={value}>{value === UNRECORDED ? "Not recorded" : value}</option>)}
-            </select>
-          </label>
+          <div className="min-w-48 flex-1">
+            <span className="mb-1.5 block text-sm font-semibold">Supervisor</span>
+            <Select
+              name="supervisor"
+              defaultValue={supervisor ?? ""}
+              options={[
+                { value: "", label: "All supervisors" },
+                ...people.map((person) => ({ value: person.id, label: person.name })),
+              ]}
+            />
+          </div>
+          <div className="min-w-40 flex-1">
+            <span className="mb-1.5 block text-sm font-semibold">Academic year</span>
+            <Select
+              name="year"
+              defaultValue={year ?? ""}
+              options={[
+                { value: "", label: "All years" },
+                ...years.map((value) => ({
+                  value,
+                  label: value === UNRECORDED ? "Not recorded" : value,
+                })),
+              ]}
+            />
+          </div>
           <PrimaryButton type="submit">Apply filters</PrimaryButton>
           {(year || supervisor) && <SecondaryLink href="/spms/records">Clear</SecondaryLink>}
         </form>

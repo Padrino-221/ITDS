@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
+  ArrowRight,
   Database,
   Eye,
   GraduationCap,
@@ -10,6 +11,8 @@ import {
   Users,
 } from "lucide-react";
 import { PageHeader, SectionHeading } from "@/components/ui";
+import { staffRoleLabels } from "@/lib/department-staff";
+import { prisma } from "@/lib/prisma";
 import {
   getJSONSetting,
   getStringSetting,
@@ -47,6 +50,14 @@ export default async function AboutPage() {
       getStringSetting("about_image_story", "/images/about/campus.jpg"),
       getStringSetting("about_image_spms", "/images/about/students.jpg"),
     ]);
+
+  // The department administrator featured on this page comes from the same
+  // staff directory that powers /department-staff, so there is one source of
+  // truth for her name, photo and biography.
+  const administrator = await prisma.departmentStaff.findFirst({
+    where: { role: "DEPARTMENT_ADMINISTRATOR", published: true },
+    orderBy: { name: "asc" },
+  });
 
   return (
     <>
@@ -93,6 +104,50 @@ export default async function AboutPage() {
           </div>
         </div>
       </section>
+
+      {/* Department administrator */}
+      {administrator && (
+        <section className="pb-20">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="grid overflow-hidden rounded-2xl border border-forest-100 bg-white lg:grid-cols-[340px_1fr]">
+              <div className="relative h-80 bg-forest-100 lg:h-auto lg:min-h-[380px]">
+                {administrator.photo ? (
+                  <Image
+                    src={administrator.photo}
+                    alt={administrator.name}
+                    fill
+                    sizes="(min-width: 1024px) 340px, 100vw"
+                    className="object-cover object-top"
+                  />
+                ) : (
+                  <div className="flex h-full items-center justify-center font-display text-5xl font-extrabold text-forest-300">
+                    {administrator.name.split(" ").map((part) => part[0]).join("").slice(0, 2)}
+                  </div>
+                )}
+              </div>
+              <div className="p-8 sm:p-10 lg:p-12">
+                <span className="inline-flex rounded-lg bg-gold-50 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-gold-700">
+                  {staffRoleLabels[administrator.role]}
+                </span>
+                <h2 className="mt-4 font-display text-2xl font-extrabold text-forest-950 sm:text-3xl">
+                  {administrator.name}
+                </h2>
+                <p className="mt-1 text-sm font-semibold text-forest-700">Senior Administrative Assistant</p>
+                {administrator.bio && (
+                  <p className="mt-5 leading-relaxed text-ink-soft">{administrator.bio}</p>
+                )}
+                <Link
+                  href="/department-staff#department-administrator"
+                  className="mt-7 inline-flex items-center gap-2 text-sm font-bold text-forest-800 transition-colors hover:text-gold-600"
+                >
+                  See the department staff directory
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Core values */}
       <section className="bg-white py-20">

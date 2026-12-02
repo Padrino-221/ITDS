@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { inputClass } from "@/lib/styles";
+import { Select } from "@/components/admin/Dropdown";
 import { saveExam } from "@/app/learn/actions";
 
 type ExamQuestionType = "MC" | "TF" | "CODE";
@@ -219,17 +220,14 @@ function QuestionEditor({
               <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-ink-soft">
                 Language
               </label>
-              <select
+              <Select
                 value={q.codeLanguage ?? "python"}
-                onChange={(e) => onChange({ codeLanguage: e.target.value })}
-                className={inputClass}
-              >
-                {LANGUAGES.map((lang) => (
-                  <option key={lang} value={lang}>
-                    {LANGUAGE_LABELS[lang] ?? lang}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => onChange({ codeLanguage: value })}
+                options={LANGUAGES.map((lang) => ({
+                  value: lang,
+                  label: LANGUAGE_LABELS[lang] ?? lang,
+                }))}
+              />
             </div>
           </div>
           <div>

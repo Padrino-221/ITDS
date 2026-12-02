@@ -1,4 +1,4 @@
-import { PrismaClient, DegreeLevel, Role } from "@prisma/client";
+import { PrismaClient, DegreeLevel, DepartmentStaffRole, Role } from "@prisma/client";
 import { hash } from "bcryptjs";
 import { seedLearn } from "./seed-learn";
 
@@ -847,6 +847,29 @@ Thesis writing, Internal review, External examination, Thesis defense & viva voc
     } else {
       await prisma.program.create({ data: program });
     }
+  }
+
+  // ------------------------------------------------------------------
+  // Department staff directory (non-lecturing staff)
+  // ------------------------------------------------------------------
+  const administratorBio =
+    "Felicia Akoto-Danso is the Department Administrator of ITDS, serving as the department's Senior Administrative Assistant. She is the first point of contact for students and staff on administrative matters, from registration and documentation to examination records and departmental correspondence. She also briefs new students on the department's administrative processes and communication channels, and supports the Head of Department in the day-to-day running of the department.";
+
+  // Only created when missing so curated profiles are never overwritten.
+  const departmentStaff = [
+    {
+      slug: "felicia-akoto-danso",
+      name: "Felicia Akoto-Danso",
+      role: DepartmentStaffRole.DEPARTMENT_ADMINISTRATOR,
+      bio: administratorBio,
+      photo: img("staff/felicia-akoto-danso.jpg"),
+      published: true,
+    },
+  ];
+
+  for (const person of departmentStaff) {
+    const existing = await prisma.departmentStaff.findUnique({ where: { slug: person.slug } });
+    if (!existing) await prisma.departmentStaff.create({ data: person });
   }
 
   // ------------------------------------------------------------------
