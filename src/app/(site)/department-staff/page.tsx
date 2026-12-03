@@ -61,7 +61,7 @@ export default async function DepartmentStaffPage() {
   return (
     <>
       <PageHeader title="Department Staff" crumbs={[{ label: "Home", href: "/" }, { label: "Staff" }]} />
-      <div className="mx-auto grid max-w-7xl gap-x-6 gap-y-12 px-4 py-12 sm:grid-cols-[repeat(2,minmax(0,24rem))] sm:px-6 lg:px-8">
+      <div className="mx-auto grid max-w-7xl gap-x-6 gap-y-12 px-4 py-12 sm:grid-cols-2 min-[52rem]:grid-cols-[24rem_24rem_minmax(0,1fr)] sm:px-6 lg:px-8">
         {sections.map(({ id, label, people }) => {
           const isLeadership = id === "head-of-department" || id === "department-administrator";
           return <section key={id} id={id} className={isLeadership ? "min-w-0 scroll-mt-28" : "col-span-full min-w-0 scroll-mt-28"} aria-labelledby={`${id}-title`}>
