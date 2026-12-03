@@ -61,12 +61,13 @@ export default async function DepartmentStaffPage() {
   return (
     <>
       <PageHeader title="Department Staff" crumbs={[{ label: "Home", href: "/" }, { label: "Staff" }]} />
-      <div className="mx-auto max-w-7xl space-y-12 px-4 py-12 sm:px-6 lg:px-8">
-        {sections.map(({ id, label, people }) => (
-          <section key={id} id={id} className="scroll-mt-28" aria-labelledby={`${id}-title`}>
+      <div className="mx-auto grid max-w-7xl gap-x-6 gap-y-12 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-3 lg:px-8 xl:grid-cols-4">
+        {sections.map(({ id, label, people }) => {
+          const isLeadership = id === "head-of-department" || id === "department-administrator";
+          return <section key={id} id={id} className={isLeadership ? "min-w-0 scroll-mt-28" : "col-span-full min-w-0 scroll-mt-28"} aria-labelledby={`${id}-title`}>
             <h2 id={`${id}-title`} className="mb-5 font-display text-2xl font-bold text-forest-950">{label}</h2>
             {people.length === 0 ? <EmptyState title="No profiles listed yet" /> : (
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className={isLeadership ? "grid gap-6" : "grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}>
                 {people.map((person) => (
                   <article key={person.id} className="group flex flex-col overflow-hidden rounded-3xl border border-forest-100 bg-white transition-transform duration-300 hover:-translate-y-1">
                     <div className="relative h-64 overflow-hidden bg-forest-100">
@@ -112,8 +113,8 @@ export default async function DepartmentStaffPage() {
                 ))}
               </div>
             )}
-          </section>
-        ))}
+          </section>;
+        })}
       </div>
     </>
   );

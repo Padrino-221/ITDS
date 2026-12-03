@@ -21,6 +21,14 @@ import type { AcronymValue, CoreValue, Highlight } from "@/lib/settings";
 
 const valueIcons = [Award, Route, Users, GraduationCap];
 
+const pastHeads = [
+  {
+    name: "Prof. Peter Appiahene",
+    service: "August 2023 to at least July 2024",
+    source: "https://uenr.edu.gh/wp-content/uploads/2023/10/CV_Dr_Appiahene_EC-2023-652815ee0140f.pdf#page=7",
+  },
+];
+
 export const metadata = {
   title: "About Us",
   description:
@@ -148,6 +156,22 @@ export default async function AboutPage() {
           </div>
         </section>
       )}
+
+      <section id="past-heads-of-department" aria-labelledby="past-heads-title" className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
+        <h2 id="past-heads-title" className="font-display text-2xl font-extrabold text-forest-950 sm:text-3xl">
+          Past Heads of Department
+        </h2>
+        <ul className="mt-5 divide-y divide-forest-100 overflow-hidden rounded-2xl border border-forest-100 bg-white">
+          {pastHeads.map(({ name, service, source }) => (
+            <li key={name} className="flex flex-col gap-1 px-6 py-5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+              <a href={source} className="self-start font-semibold text-forest-950 underline decoration-forest-300 underline-offset-4 hover:text-gold-700">
+                {name}
+              </a>
+              <span className="text-sm text-ink-soft">{service}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {/* Core values */}
       <section className="bg-white py-20">
