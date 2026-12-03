@@ -13,21 +13,15 @@ import {
 import { PageHeader, SectionHeading } from "@/components/ui";
 import { staffRoleLabels } from "@/lib/department-staff";
 import { prisma } from "@/lib/prisma";
+import { initials } from "@/lib/utils";
 import {
+  defaultPastHeads,
   getJSONSetting,
   getStringSetting,
 } from "@/lib/settings";
-import type { AcronymValue, CoreValue, Highlight } from "@/lib/settings";
+import type { AcronymValue, CoreValue, Highlight, PastHead } from "@/lib/settings";
 
 const valueIcons = [Award, Route, Users, GraduationCap];
-
-const pastHeads = [
-  {
-    name: "Prof. Peter Appiahene",
-    service: "August 2023 to at least July 2024",
-    photo: "/images/lecturers/peter-appiahene-portrait.jpg",
-  },
-];
 
 export const metadata = {
   title: "About Us",
@@ -47,7 +41,7 @@ export const metadata = {
 export const revalidate = 3600;
 
 export default async function AboutPage() {
-  const [story, vision, mission, coreValues, acronymValues, highlights, storyImage, spmsImage] =
+  const [story, vision, mission, coreValues, acronymValues, highlights, storyImage, spmsImage, pastHeads] =
     await Promise.all([
       getStringSetting("about_story", ""),
       getStringSetting("about_vision", ""),
@@ -57,6 +51,7 @@ export default async function AboutPage() {
       getJSONSetting<Highlight[]>("spms_highlights", []),
       getStringSetting("about_image_story", "/images/about/campus.jpg"),
       getStringSetting("about_image_spms", "/images/about/students.jpg"),
+      getJSONSetting<PastHead[]>("past_heads", defaultPastHeads),
     ]);
 
   // The department administrator featured on this page comes from the same
@@ -157,30 +152,38 @@ export default async function AboutPage() {
         </section>
       )}
 
-      <section id="past-heads-of-department" aria-labelledby="past-heads-title" className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
-        <h2 id="past-heads-title" className="font-display text-2xl font-extrabold text-forest-950 sm:text-3xl">
-          Past Heads of Department
-        </h2>
-        <ul className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {pastHeads.map(({ name, service, photo }) => (
-            <li key={name} className="overflow-hidden rounded-2xl border border-forest-100 bg-white">
-              <div className="relative aspect-square bg-forest-100">
-                <Image
-                  src={photo}
-                  alt=""
-                  fill
-                  sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                  className="object-cover object-top"
-                />
-              </div>
-              <div className="p-5">
-                <h3 className="font-display text-lg font-bold text-forest-950">{name}</h3>
-                <p className="mt-1 text-sm text-ink-soft">{service}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {pastHeads.length > 0 && (
+        <section id="past-heads-of-department" aria-labelledby="past-heads-title" className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
+          <h2 id="past-heads-title" className="font-display text-2xl font-extrabold text-forest-950 sm:text-3xl">
+            Past Heads of Department
+          </h2>
+          <ul className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {pastHeads.map(({ name, service, photo }) => (
+              <li key={JSON.stringify([name, service])} className="overflow-hidden rounded-2xl border border-forest-100 bg-white">
+                <div className="relative aspect-square bg-forest-100">
+                  {photo ? (
+                    <Image
+                      src={photo}
+                      alt=""
+                      fill
+                      sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                      className="object-cover object-top"
+                    />
+                  ) : (
+                    <div className="flex h-full items-center justify-center font-display text-5xl font-extrabold text-forest-300" aria-hidden="true">
+                      {initials(name)}
+                    </div>
+                  )}
+                </div>
+                <div className="p-5">
+                  <h3 className="font-display text-lg font-bold text-forest-950">{name}</h3>
+                  <p className="mt-1 text-sm text-ink-soft">{service}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Core values */}
       <section className="bg-white py-20">

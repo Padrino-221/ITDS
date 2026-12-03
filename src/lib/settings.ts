@@ -39,6 +39,16 @@ export type FeaturedLink = {
   icon: string;
 };
 
+export type PastHead = { name: string; service: string; photo: string };
+
+export const defaultPastHeads: PastHead[] = [
+  {
+    name: "Prof. Peter Appiahene",
+    service: "August 2023 to at least July 2024",
+    photo: "/images/lecturers/peter-appiahene-portrait.jpg",
+  },
+];
+
 export type CoreValue = { title: string; description: string };
 export type AcronymValue = { letter: string; word: string; description: string };
 export type Highlight = { title: string; description: string };

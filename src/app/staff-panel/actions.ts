@@ -270,6 +270,13 @@ const jsonFields = [
 export async function updateSettings(formData: FormData) {
   await requireAuth();
 
+  const pastHeadsRaw = str(formData, "past_heads");
+  const pastHeads = pastHeadsRaw ? z.array(z.object({
+    name: z.string().trim().min(1),
+    service: z.string().trim().min(1),
+    photo: z.string().refine((value) => !value || /^\/(?:images|uploads)\/[a-zA-Z0-9_./-]+$/.test(value)),
+  })).parse(JSON.parse(pastHeadsRaw)) : undefined;
+
   const textFields = [
     "site_name",
     "announcement",
@@ -282,6 +289,8 @@ export async function updateSettings(formData: FormData) {
   ] as const;
 
   const updates: Array<[string, string]> = [];
+
+  if (pastHeads) updates.push(["past_heads", JSON.stringify(pastHeads)]);
 
   for (const key of textFields) {
     updates.push([key, str(formData, key)]);

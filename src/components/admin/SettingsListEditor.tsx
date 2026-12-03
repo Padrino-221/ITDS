@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Select } from "./Dropdown";
+import { ImageUpload } from "./ImageUpload";
 
 type FieldDef =
+  | { key: string; label: string; type: "image"; placeholder?: never }
   | { key: string; label: string; type?: "text"; placeholder?: string }
   | {
       key: string;
@@ -103,21 +105,26 @@ export function SettingsListEditor<T extends ItemShape = ItemShape>({
   const emptyItem = () =>
     Object.fromEntries(fields.map((f) => [f.key, ""])) as T;
 
-  const [items, setItems] = useState<T[]>(
-    Array.isArray(defaultValue) && defaultValue.length > 0
-      ? defaultValue
-      : [emptyItem()]
+  const [items, setItems] = useState(() =>
+    (Array.isArray(defaultValue) && defaultValue.length > 0 ? defaultValue : [emptyItem()])
+      .map((value, id) => ({ id, value })),
   );
+  const nextId = useRef(items.length);
 
-  const patch = (index: number, key: string, value: string) =>
+  const patch = (id: number, key: string, value: string) =>
     setItems((prev) =>
-      prev.map((item, i) => (i === index ? { ...item, [key]: value } : item))
+      prev.map((item) => item.id === id ? { ...item, value: { ...item.value, [key]: value } } : item),
     );
 
-  const remove = (index: number) =>
-    setItems((prev) =>
-      prev.length === 1 ? [emptyItem()] : prev.filter((_, i) => i !== index)
-    );
+  const add = () => {
+    const item = { id: nextId.current++, value: emptyItem() };
+    setItems((prev) => [...prev, item]);
+  };
+
+  const remove = (id: number) => {
+    const blank = { id: nextId.current++, value: emptyItem() };
+    setItems((prev) => prev.length === 1 ? [blank] : prev.filter((item) => item.id !== id));
+  };
 
   const move = (index: number, dir: -1 | 1) =>
     setItems((prev) => {
@@ -129,7 +136,7 @@ export function SettingsListEditor<T extends ItemShape = ItemShape>({
     });
 
   const serialize = (): string => {
-    const nonEmpty = items.filter((item) =>
+    const nonEmpty = items.map(({ value }) => value).filter((item) =>
       Object.values(item).some((v) => v.trim() !== "")
     );
     return JSON.stringify(
@@ -147,9 +154,9 @@ export function SettingsListEditor<T extends ItemShape = ItemShape>({
   return (
     <div className="space-y-4">
       <div className={cardGridClass}>
-        {items.map((item, i) => (
+        {items.map(({ id, value: item }, i) => (
           <div
-            key={i}
+            key={id}
             className="rounded-xl border border-forest-200 bg-forest-50/40 p-4"
           >
             <div className="mb-4 flex items-center justify-between gap-2">
@@ -181,7 +188,7 @@ export function SettingsListEditor<T extends ItemShape = ItemShape>({
                 )}
                 <button
                   type="button"
-                  onClick={() => remove(i)}
+                  onClick={() => remove(id)}
                   className="flex h-7 w-7 items-center justify-center rounded-lg border border-red-200 bg-white text-red-500 transition-colors hover:border-red-400"
                   aria-label={`Remove ${itemLabel.toLowerCase()} ${i + 1}`}
                 >
@@ -200,15 +207,25 @@ export function SettingsListEditor<T extends ItemShape = ItemShape>({
               }
             >
               {fields.map((field) => (
-                <div key={field.key} className={field.type === "textarea" ? (columns === 3 ? "lg:col-span-3 sm:col-span-2" : "sm:col-span-2") : undefined}>
-                  <label className="mb-1.5 block text-xs font-medium text-ink">
-                    {field.label}
-                  </label>
-                  <FieldInput
-                    field={field}
-                    value={item[field.key] ?? ""}
-                    onPatch={(value) => patch(i, field.key, value)}
-                  />
+                <div key={field.key} className={(field.type === "textarea" || field.type === "image") ? (columns === 3 ? "lg:col-span-3 sm:col-span-2" : "sm:col-span-2") : undefined}>
+                  {field.type === "image" ? (
+                    <ImageUpload
+                      label={field.label}
+                      value={item[field.key] ?? ""}
+                      onChange={(value) => patch(id, field.key, value)}
+                    />
+                  ) : (
+                    <>
+                      <label className="mb-1.5 block text-xs font-medium text-ink">
+                        {field.label}
+                      </label>
+                      <FieldInput
+                        field={field}
+                        value={item[field.key] ?? ""}
+                        onPatch={(value) => patch(id, field.key, value)}
+                      />
+                    </>
+                  )}
                 </div>
               ))}
             </div>
@@ -218,7 +235,7 @@ export function SettingsListEditor<T extends ItemShape = ItemShape>({
 
       <button
         type="button"
-        onClick={() => setItems((prev) => [...prev, emptyItem()])}
+        onClick={add}
         className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-forest-300 px-4 py-2 text-sm font-semibold text-forest-700 transition-colors hover:border-forest-500 hover:bg-forest-50"
       >
         <Plus className="h-4 w-4" />

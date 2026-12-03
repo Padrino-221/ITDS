@@ -22,14 +22,20 @@ export function ImageUpload({
   hint,
   defaultValue,
   required,
+  value,
+  onChange,
 }: {
-  name: string;
+  name?: string;
   label: string;
   hint?: string;
   defaultValue?: string;
   required?: boolean;
+  value?: string;
+  onChange?: (value: string) => void;
 }) {
-  const [preview, setPreview] = useState(defaultValue || "");
+  const [localPreview, setLocalPreview] = useState(defaultValue || "");
+  const preview = value ?? localPreview;
+  const setPreview = onChange ?? setLocalPreview;
   const [isUploading, setIsUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -159,7 +165,7 @@ export function ImageUpload({
         />
       </div>
       {/* Submit the uploaded file URL as the field value. */}
-      <input type="hidden" name={name} value={preview} />
+      {name && <input type="hidden" name={name} value={preview} />}
       {hint && <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">{hint}</p>}
     </div>
   );

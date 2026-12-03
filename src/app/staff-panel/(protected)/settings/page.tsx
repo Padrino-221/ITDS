@@ -5,8 +5,8 @@ import { ImageUpload } from "@/components/admin/ImageUpload";
 import { HeroSlidesEditor } from "@/components/admin/HeroSlidesEditor";
 import { SettingsListEditor } from "@/components/admin/SettingsListEditor";
 import { updateSettings } from "@/app/staff-panel/actions";
-import { parseSetting } from "@/lib/settings";
-import type { HeroSlide } from "@/lib/settings";
+import { defaultPastHeads, parseSetting } from "@/lib/settings";
+import type { HeroSlide, PastHead } from "@/lib/settings";
 
 const featuredLinkIconOptions = [
   { value: "folder", label: "Folder" },
@@ -30,6 +30,7 @@ export default async function AdminSettingsPage({
   const heroSlides = parseSetting<HeroSlide[]>(settings.get("hero_slides"), []);
   const stats = parseSetting<Array<{ value: string; label: string }>>(settings.get("stats"), []);
   const featuredLinks = parseSetting<Array<{ title: string; description: string; href: string; icon: string }>>(settings.get("featured_links"), []);
+  const pastHeads = parseSetting<PastHead[]>(settings.get("past_heads"), defaultPastHeads);
   const coreValues = parseSetting<Array<{ title: string; description: string }>>(settings.get("core_values"), []);
   const acronymValues = parseSetting<Array<{ letter: string; word: string; description: string }>>(settings.get("acronym_values"), []);
   const highlights = parseSetting<Array<{ title: string; description: string }>>(settings.get("spms_highlights"), []);
@@ -133,6 +134,22 @@ export default async function AdminSettingsPage({
             <Field label="Message">
               <TextArea name="welcome_message" rows={5} defaultValue={welcome.message ?? ""} />
             </Field>
+          </div>
+        </AdminCard>
+
+        <AdminCard title="Past Heads of Department">
+          <div className="mt-5">
+            <SettingsListEditor
+              name="past_heads"
+              itemLabel="Past head"
+              defaultValue={pastHeads}
+              addLabel="Add past head"
+              fields={[
+                { key: "name", label: "Full name" },
+                { key: "service", label: "Service dates", placeholder: "e.g. January 2021 to December 2024" },
+                { key: "photo", label: "Portrait", type: "image" },
+              ]}
+            />
           </div>
         </AdminCard>
 
