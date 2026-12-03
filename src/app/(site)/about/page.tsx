@@ -25,7 +25,7 @@ const pastHeads = [
   {
     name: "Prof. Peter Appiahene",
     service: "August 2023 to at least July 2024",
-    source: "https://uenr.edu.gh/wp-content/uploads/2023/10/CV_Dr_Appiahene_EC-2023-652815ee0140f.pdf#page=7",
+    photo: "/images/lecturers/peter-appiahene-portrait.jpg",
   },
 ];
 
@@ -161,13 +161,22 @@ export default async function AboutPage() {
         <h2 id="past-heads-title" className="font-display text-2xl font-extrabold text-forest-950 sm:text-3xl">
           Past Heads of Department
         </h2>
-        <ul className="mt-5 divide-y divide-forest-100 overflow-hidden rounded-2xl border border-forest-100 bg-white">
-          {pastHeads.map(({ name, service, source }) => (
-            <li key={name} className="flex flex-col gap-1 px-6 py-5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
-              <a href={source} className="self-start font-semibold text-forest-950 underline decoration-forest-300 underline-offset-4 hover:text-gold-700">
-                {name}
-              </a>
-              <span className="text-sm text-ink-soft">{service}</span>
+        <ul className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {pastHeads.map(({ name, service, photo }) => (
+            <li key={name} className="overflow-hidden rounded-2xl border border-forest-100 bg-white">
+              <div className="relative aspect-square bg-forest-100">
+                <Image
+                  src={photo}
+                  alt=""
+                  fill
+                  sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                  className="object-cover object-top"
+                />
+              </div>
+              <div className="p-5">
+                <h3 className="font-display text-lg font-bold text-forest-950">{name}</h3>
+                <p className="mt-1 text-sm text-ink-soft">{service}</p>
+              </div>
             </li>
           ))}
         </ul>
