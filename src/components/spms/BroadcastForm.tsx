@@ -2,9 +2,21 @@
 
 import { useRef, useState } from "react";
 import { spmsEmailShortcuts } from "@/lib/spms-email-shortcuts";
-import { Send } from "lucide-react";
+import { ChevronDown, Send } from "lucide-react";
 import { sendLecturersEmail } from "@/app/spms/(protected)/actions";
-import { AdminCard, Checkbox, Field, PrimaryButton, SecondaryButton, TextArea, TextInput } from "@/components/admin/ui";
+import { Checkbox, Field, PrimaryButton, SecondaryButton, TextArea, TextInput } from "@/components/admin/ui";
+
+function MessageCard({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <details open className="group rounded-xl border border-forest-100 bg-white">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-6 font-display text-lg font-bold text-forest-900 hover:bg-forest-50 [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <div className="px-6 pb-6">{children}</div>
+    </details>
+  );
+}
 
 type Recipient = { id: string; name: string; email: string };
 
@@ -40,8 +52,8 @@ export default function BroadcastForm({ lecturers }: { lecturers: Recipient[] })
   return (
     <form ref={formRef} onSubmit={handleSubmit} className="grid items-start gap-6 lg:grid-cols-3">
       <div className="lg:col-span-2">
-        <AdminCard title="Compose Email">
-          <div className="mt-5 space-y-5">
+        <MessageCard title="Compose Email">
+          <div className="space-y-5">
             {error && (
               <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
                 {error}
@@ -101,14 +113,14 @@ export default function BroadcastForm({ lecturers }: { lecturers: Recipient[] })
               </PrimaryButton>
             </div>
           </div>
-        </AdminCard>
+        </MessageCard>
       </div>
 
-      <AdminCard title="Recipients">
+      <MessageCard title={`Recipients (${recipientCount} selected)`}>
         {lecturers.length === 0 ? (
-          <p className="mt-5 text-sm text-ink-soft">No active lecturers found.</p>
+          <p className="text-sm text-ink-soft">No active lecturers found.</p>
         ) : (
-          <fieldset disabled={submitting} className="mt-5">
+          <fieldset disabled={submitting}>
             <legend className="sr-only">Select lecturers to email</legend>
             <div className="mb-3 flex flex-wrap gap-2">
               <SecondaryButton type="button" onClick={() => setSelectedIds(lecturers.map(({ id }) => id))} disabled={recipientCount === lecturers.length} className="disabled:opacity-50">
@@ -142,7 +154,7 @@ export default function BroadcastForm({ lecturers }: { lecturers: Recipient[] })
             </ul>
           </fieldset>
         )}
-      </AdminCard>
+      </MessageCard>
     </form>
   );
 }

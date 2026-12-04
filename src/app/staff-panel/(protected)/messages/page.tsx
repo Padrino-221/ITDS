@@ -1,4 +1,4 @@
-import { Mail, MailOpen } from "lucide-react";
+import { ChevronDown, Mail, MailOpen } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatDateTime } from "@/lib/utils";
 import { AdminCard, AdminPageHeader, Pagination, PAGE_SIZE, SecondaryButton } from "@/components/admin/ui";
@@ -42,46 +42,45 @@ export default async function AdminMessagesPage({
       ) : (
         <div className="space-y-4">
           {messages.map((message) => (
-            <div
+            <details
               key={message.id}
-              className={`rounded-xl border bg-white p-6 ${
+              className={`group rounded-xl border bg-white ${
                 message.read ? "border-forest-100" : "border-gold-300 ring-1 ring-gold-200"
               }`}
             >
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <h2 className="font-display text-lg font-bold text-forest-900">
-                    {message.subject}
-                  </h2>
-                  <p className="mt-0.5 text-sm text-ink-soft">
-                    {message.name} ·{" "}
-                    <a
-                      href={`mailto:${message.email}`}
-                      className="text-forest-700 hover:underline"
-                    >
-                      {message.email}
-                    </a>{" "}
-                    · {formatDateTime(message.createdAt)}
-                  </p>
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-xl p-6 hover:bg-forest-50 [&::-webkit-details-marker]:hidden">
+                <span className="min-w-0">
+                  <span className="block break-words font-display text-lg font-bold text-forest-900">{message.subject}</span>
+                  <span className="mt-0.5 block text-sm text-ink-soft">
+                    {message.name} · {formatDateTime(message.createdAt)}
+                  </span>
+                </span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-forest-700 transition-transform group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <div className="space-y-4 border-t border-forest-100 px-6 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <a href={`mailto:${message.email}`} className="min-w-0 break-all text-sm text-forest-700 hover:underline">
+                    {message.email}
+                  </a>
+                  <div className="flex flex-wrap gap-2">
+                    <form action={toggleMessageRead.bind(null, message.id)}>
+                      <SecondaryButton tone={message.read ? "default" : "gold"}>
+                        {message.read ? (
+                          <Mail className="h-3.5 w-3.5" />
+                        ) : (
+                          <MailOpen className="h-3.5 w-3.5" />
+                        )}
+                        {message.read ? "Mark unread" : "Mark read"}
+                      </SecondaryButton>
+                    </form>
+                    <DeleteButton action={deleteMessage.bind(null, message.id)} label="Delete" />
+                  </div>
                 </div>
-                <div className="flex gap-2">
-                  <form action={toggleMessageRead.bind(null, message.id)}>
-                    <SecondaryButton tone={message.read ? "default" : "gold"}>
-                      {message.read ? (
-                        <Mail className="h-3.5 w-3.5" />
-                      ) : (
-                        <MailOpen className="h-3.5 w-3.5" />
-                      )}
-                      {message.read ? "Mark unread" : "Mark read"}
-                    </SecondaryButton>
-                  </form>
-                  <DeleteButton action={deleteMessage.bind(null, message.id)} label="Delete" />
-                </div>
+                <p className="whitespace-pre-line break-words text-sm leading-relaxed text-ink-soft">
+                  {message.message}
+                </p>
               </div>
-              <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-ink-soft">
-                {message.message}
-              </p>
-            </div>
+            </details>
           ))}
           <Pagination page={safePage} totalPages={totalPages} basePath="/staff-panel/messages" />
         </div>
