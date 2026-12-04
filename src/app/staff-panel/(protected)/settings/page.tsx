@@ -70,7 +70,7 @@ export default async function AdminSettingsPage({
         ))}
       </nav>
 
-      <form key={currentPage.id} action={updateSettings.bind(null, currentPage.id)} className="space-y-6">
+      <form key={currentPage.id} action={updateSettings.bind(null, currentPage.id)} className="space-y-6 pb-16">
         {currentPage.id === "general" && (
           <AdminCard title="General">
             <div className="mt-5 grid gap-5">
@@ -314,8 +314,10 @@ export default async function AdminSettingsPage({
           </>
         )}
 
-        <div className="flex items-center gap-3">
-          <PrimaryButton type="submit">Save Changes</PrimaryButton>
+        <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-30 sm:bottom-6 sm:right-8">
+          <PrimaryButton type="submit" className="shadow-lg shadow-forest-950/20">
+            Save Changes
+          </PrimaryButton>
         </div>
       </form>
     </div>
