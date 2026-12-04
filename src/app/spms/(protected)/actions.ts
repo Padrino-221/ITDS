@@ -2,6 +2,7 @@
 
 import { Resend } from "resend";
 import { z } from "zod";
+import { spmsEmailShortcuts } from "@/lib/spms-email-shortcuts";
 import type { DegreeLevel } from "@prisma/client";
 import { coSupervisorRoles } from "@/lib/department-staff";
 import { prisma } from "@/lib/prisma";
@@ -625,6 +626,8 @@ function escapeHtml(value: string): string {
 }
 
 const broadcastSchema = z.object({
+  shortcuts: z.array(z.enum(spmsEmailShortcuts.map(({ id }) => id))).max(spmsEmailShortcuts.length),
+  recipientIds: z.array(z.string().min(1).max(128)).min(1, "Select at least one lecturer."),
   subject: z.string().trim().min(1, "Subject is required.").max(200, "Subject is too long."),
   message: z.string().trim().min(1, "Message is required.").max(10000, "Message is too long."),
 });
@@ -635,6 +638,8 @@ export async function sendLecturersEmail(
   const admin = await requireSpmsAdmin();
 
   const parsed = broadcastSchema.safeParse({
+    recipientIds: formData.getAll("recipientIds"),
+    shortcuts: formData.getAll("shortcuts"),
     subject: formData.get("subject"),
     message: formData.get("message"),
   });
@@ -647,18 +652,26 @@ export async function sendLecturersEmail(
     return { error: "Email service is not configured (RESEND_API_KEY is missing)." };
   }
 
+  const recipientIds = [...new Set(parsed.data.recipientIds)];
   const lecturers = await prisma.supervisor.findMany({
-    where: { role: "LECTURER", active: true },
+    where: { id: { in: recipientIds }, role: "LECTURER", active: true },
     select: { name: true, userTitle: true, email: true },
   });
 
-  if (lecturers.length === 0) {
-    return { error: "No active lecturers found to email." };
+  if (lecturers.length !== recipientIds.length) {
+    return { error: "Some selected lecturers are no longer available. Refresh the page and select recipients again." };
   }
 
   const { subject, message } = parsed.data;
   const from = process.env.RESEND_EMAIL_FROM ?? "ITDS SPMS <onboarding@resend.dev>";
-  const loginUrl = `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://itdsuenr.com"}/spms/login`;
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://itdsuenr.com";
+  const shortcuts = spmsEmailShortcuts
+    .filter(({ id }) => parsed.data.shortcuts.includes(id))
+    .map(({ label, path }) => ({ label, url: new URL(path, siteUrl).href }));
+  const textShortcuts = shortcuts.map(({ label, url }) => `${label}: ${url}`).join("\n");
+  const htmlShortcuts = shortcuts.map(({ label, url }) =>
+    `<a href="${escapeHtml(url)}" style="display:inline-block;margin:0 8px 8px 0;background-color:#0d3b2e;color:#ffffff;padding:11px 22px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600">${escapeHtml(label)}</a>`
+  ).join("");
   const safeSubject = escapeHtml(subject);
   const safeBody = escapeHtml(message).replaceAll("\n", "<br />");
   const safeSender = escapeHtml(admin.name);
@@ -676,14 +689,14 @@ export async function sendLecturersEmail(
       to: lecturer.email,
       replyTo: admin.email,
       subject,
-      text: `Hello ${displayName},\n\n${message}\n\n— ${admin.name} (ITDS SPMS)\nSign in to SPMS: ${loginUrl}`,
+      text: `Hello ${displayName},\n\n${message}\n\n— ${admin.name} (ITDS SPMS)${textShortcuts ? `\n\n${textShortcuts}` : ""}`,
       html: `<div style="font-family:Arial,Helvetica,sans-serif;background-color:#f4f6fb;padding:32px 16px">
   <div style="max-width:540px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;border:1px solid #e2e7f0">
     <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#b48327">ITDS SPMS Announcement</p>
     <h1 style="margin:0 0 16px;font-size:20px;color:#0d3b2e">${safeSubject}</h1>
     <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#1a1a2e">Hello ${escapeHtml(displayName)},</p>
     <div style="margin:0 0 24px;font-size:14px;line-height:1.7;color:#374151">${safeBody}</div>
-    <a href="${loginUrl}" style="display:inline-block;background-color:#0d3b2e;color:#ffffff;padding:11px 22px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600">Open SPMS</a>
+    ${htmlShortcuts}
     <p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#6b7280">
       Sent by ${safeSender} via the ITDS Student Project Management System. You can reply directly to this email.
     </p>

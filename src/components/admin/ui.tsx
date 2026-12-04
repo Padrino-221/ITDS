@@ -77,14 +77,15 @@ export function TextArea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
 
 export function Checkbox({
   label,
+  labelClassName,
   ...props
-}: React.InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+}: React.InputHTMLAttributes<HTMLInputElement> & { label: React.ReactNode; labelClassName?: string }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2.5 text-sm text-ink">
+    <label className={cn("flex cursor-pointer items-center gap-2.5 text-sm text-ink", labelClassName)}>
       <input
         type="checkbox"
         {...props}
-        className="h-4 w-4 rounded border-forest-300 accent-forest-700"
+        className="h-4 w-4 shrink-0 rounded border-forest-300 accent-forest-700"
       />
       {label}
     </label>

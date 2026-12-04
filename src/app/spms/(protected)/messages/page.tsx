@@ -1,4 +1,4 @@
-import { AdminCard, AdminPageHeader } from "@/components/admin/ui";
+import { AdminPageHeader } from "@/components/admin/ui";
 import BroadcastForm from "@/components/spms/BroadcastForm";
 import { formatSupervisorName } from "@/lib/data";
 import { compareLecturerNames } from "@/lib/lecturer-order";
@@ -27,31 +27,10 @@ export default async function SpmsMessagesPage() {
     <div className="space-y-6">
       <AdminPageHeader
         title="Message Lecturers"
-        description="Send an email announcement to all active lecturers on SPMS."
+        description="Email one or more active lecturers on SPMS."
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <AdminCard title="Compose Email">
-            <BroadcastForm recipientCount={lecturers.length} />
-          </AdminCard>
-        </div>
-
-        <AdminCard title={`Recipients (${lecturers.length})`}>
-          {lecturers.length === 0 ? (
-            <p className="text-sm text-ink-soft">No active lecturers found.</p>
-          ) : (
-            <ul className="max-h-96 divide-y divide-forest-50 overflow-y-auto">
-              {lecturers.map((lecturer) => (
-                <li key={lecturer.id} className="py-2.5">
-                  <p className="text-sm font-medium text-forest-950">{lecturer.name}</p>
-                  <p className="truncate text-xs text-ink-soft">{lecturer.email}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </AdminCard>
-      </div>
+      <BroadcastForm lecturers={lecturers} />
     </div>
   );
 }
