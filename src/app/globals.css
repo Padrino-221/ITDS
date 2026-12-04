@@ -161,6 +161,40 @@
     display: none;
   }
 
+  html,
+  .content-scrollbar {
+    scrollbar-color: var(--color-forest-500) var(--color-stone-100);
+    scrollbar-width: thin;
+  }
+
+  .content-scrollbar {
+    scrollbar-gutter: stable;
+  }
+
+  @supports not (scrollbar-color: auto) {
+    html::-webkit-scrollbar,
+    .content-scrollbar::-webkit-scrollbar {
+      width: 0.625rem;
+    }
+
+    html::-webkit-scrollbar-track,
+    .content-scrollbar::-webkit-scrollbar-track {
+      background: var(--color-stone-100);
+    }
+
+    html::-webkit-scrollbar-thumb,
+    .content-scrollbar::-webkit-scrollbar-thumb {
+      background: var(--color-forest-500);
+      border: 2px solid var(--color-stone-100);
+      border-radius: 999px;
+    }
+
+    html::-webkit-scrollbar-thumb:hover,
+    .content-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: var(--color-forest-700);
+    }
+  }
+
   .display-heading {
     font-family: var(--font-display);
     font-weight: 700;

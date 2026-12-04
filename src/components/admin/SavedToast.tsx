@@ -23,7 +23,9 @@ export function SavedToast({
     if (!saved || shown.current) return;
     shown.current = true;
     toast(message);
-    window.history.replaceState(null, "", window.location.pathname);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("saved");
+    window.history.replaceState(null, "", url);
   }, [saved, message, toast]);
 
   return null;

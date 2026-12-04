@@ -267,7 +267,7 @@ const jsonFields = [
   "its_objectives",
 ] as const;
 
-export async function updateSettings(formData: FormData) {
+export async function updateSettings(page: string, formData: FormData) {
   await requireAuth();
 
   const pastHeadsRaw = str(formData, "past_heads");
@@ -293,72 +293,7 @@ export async function updateSettings(formData: FormData) {
   if (pastHeads) updates.push(["past_heads", JSON.stringify(pastHeads)]);
 
   for (const key of textFields) {
-    updates.push([key, str(formData, key)]);
-  }
-
-  // Rebuild JSON blobs from individual fields
-  let previousWelcomeImage = "";
-  try {
-    const prev = JSON.parse(
-      (await prisma.setting.findUnique({ where: { key: "welcome" } }))?.value ?? "{}"
-    ) as Record<string, string>;
-    previousWelcomeImage = prev.image ?? "";
-  } catch {
-    previousWelcomeImage = "";
-  }
-  const newWelcomeImage = str(formData, "welcome_image");
-  if (previousWelcomeImage && newWelcomeImage !== previousWelcomeImage) {
-    await removeUploadFile(previousWelcomeImage);
-  }
-
-  const welcome = JSON.stringify({
-    heading: str(formData, "welcome_heading"),
-    name: str(formData, "welcome_name"),
-    title: str(formData, "welcome_title"),
-    image: newWelcomeImage,
-    message: str(formData, "welcome_message"),
-  });
-  const contact = JSON.stringify({
-    email: str(formData, "contact_email"),
-    phone: str(formData, "contact_phone"),
-    address: str(formData, "contact_address"),
-    hours: str(formData, "contact_hours"),
-  });
-  const socials = JSON.stringify({
-    facebook: str(formData, "social_facebook"),
-    twitter: str(formData, "social_twitter"),
-    instagram: str(formData, "social_instagram"),
-    linkedin: str(formData, "social_linkedin"),
-    youtube: str(formData, "social_youtube"),
-  });
-
-  updates.push(["welcome", welcome], ["contact", contact], ["socials", socials]);
-
-  // Remove replaced About-page images (only files under /uploads/ are deleted;
-  // the default /images/about/*.jpg live in the repo and are left intact).
-  for (const key of ["about_image_story", "about_image_spms"] as const) {
-    const prev = (await prisma.setting.findUnique({ where: { key } }))?.value ?? "";
-    const next = str(formData, key);
-    if (prev && next && prev !== next) {
-      await removeUploadFile(prev);
-    }
-  }
-
-  // Remove hero slide images that were dropped or replaced.
-  try {
-    const prevSlides = JSON.parse(
-      (await prisma.setting.findUnique({ where: { key: "hero_slides" } }))?.value ?? "[]"
-    ) as Array<{ image?: string }>;
-    const nextSlides = JSON.parse(str(formData, "hero_slides")) as Array<{
-      image?: string;
-    }>;
-    for (const prev of prevSlides) {
-      if (!prev?.image) continue;
-      const stillUsed = nextSlides.some((s) => s?.image === prev.image);
-      if (!stillUsed) await removeUploadFile(prev.image);
-    }
-  } catch {
-    // Nothing to clean up when hero_slides is empty or invalid.
+    if (formData.has(key)) updates.push([key, str(formData, key)]);
   }
 
   // Validate + store raw JSON textareas
@@ -373,17 +308,93 @@ export async function updateSettings(formData: FormData) {
     updates.push([key, raw]);
   }
 
-  for (const [key, value] of updates) {
-    if (!value) continue;
-    await prisma.setting.upsert({
-      where: { key },
-      update: { value },
-      create: { key, value },
+  const replacedImages = new Set<string>();
+
+  if (formData.has("welcome_heading")) {
+    let previousWelcomeImage = "";
+    try {
+      const prev = JSON.parse(
+        (await prisma.setting.findUnique({ where: { key: "welcome" } }))?.value ?? "{}"
+      ) as Record<string, string>;
+      previousWelcomeImage = prev.image ?? "";
+    } catch {
+      previousWelcomeImage = "";
+    }
+    const newWelcomeImage = str(formData, "welcome_image");
+    if (previousWelcomeImage && newWelcomeImage !== previousWelcomeImage) {
+      replacedImages.add(previousWelcomeImage);
+    }
+
+    const welcome = JSON.stringify({
+      heading: str(formData, "welcome_heading"),
+      name: str(formData, "welcome_name"),
+      title: str(formData, "welcome_title"),
+      image: newWelcomeImage,
+      message: str(formData, "welcome_message"),
     });
+    updates.push(["welcome", welcome]);
   }
 
+  if (formData.has("contact_email")) {
+    const contact = JSON.stringify({
+      email: str(formData, "contact_email"),
+      phone: str(formData, "contact_phone"),
+      address: str(formData, "contact_address"),
+      hours: str(formData, "contact_hours"),
+    });
+    updates.push(["contact", contact]);
+  }
+
+  if (formData.has("social_facebook")) {
+    const socials = JSON.stringify({
+      facebook: str(formData, "social_facebook"),
+      twitter: str(formData, "social_twitter"),
+      instagram: str(formData, "social_instagram"),
+      linkedin: str(formData, "social_linkedin"),
+      youtube: str(formData, "social_youtube"),
+    });
+    updates.push(["socials", socials]);
+  }
+
+  // Remove replaced About-page images (only files under /uploads/ are deleted;
+  // the default /images/about/*.jpg live in the repo and are left intact).
+  for (const key of ["about_image_story", "about_image_spms"] as const) {
+    if (!formData.has(key)) continue;
+    const prev = (await prisma.setting.findUnique({ where: { key } }))?.value ?? "";
+    const next = str(formData, key);
+    if (prev && next && prev !== next) {
+      replacedImages.add(prev);
+    }
+  }
+
+  if (formData.has("hero_slides")) {
+    // Remove hero slide images that were dropped or replaced.
+    try {
+      const prevSlides = JSON.parse(
+        (await prisma.setting.findUnique({ where: { key: "hero_slides" } }))?.value ?? "[]"
+      ) as Array<{ image?: string }>;
+      const nextSlides = JSON.parse(str(formData, "hero_slides")) as Array<{
+        image?: string;
+      }>;
+      for (const prev of prevSlides) {
+        if (!prev?.image) continue;
+        const stillUsed = nextSlides.some((s) => s?.image === prev.image);
+        if (!stillUsed) replacedImages.add(prev.image);
+      }
+    } catch {
+      // Nothing to clean up when hero_slides is empty or invalid.
+    }
+  }
+
+  await prisma.$transaction(
+    updates.filter(([, value]) => value !== "").map(([key, value]) =>
+      prisma.setting.upsert({ where: { key }, update: { value }, create: { key, value } }),
+    ),
+  );
+  await Promise.all([...replacedImages].map(removeUploadFile));
+
   revalidateAll();
-  redirect("/staff-panel/settings?saved=1");
+  redirect(`/staff-panel/settings?page=${encodeURIComponent(page)}&saved=1`);
 }
 
 // ------------------------------------------------------------------
