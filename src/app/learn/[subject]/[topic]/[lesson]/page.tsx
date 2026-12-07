@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import LessonContent from "@/components/learn/LessonContent";
 import QuizBlock from "@/components/learn/QuizBlock";
+import PracticeExercise from "@/components/learn/PracticeExercise";
 import LessonProgress from "@/components/learn/LessonProgress";
 import Playground from "@/components/learn/Playground";
 import {
@@ -163,7 +164,7 @@ export default async function LessonPage({
           )}
 
           {/* Practice exercise */}
-          {content.exercisePrompt && (
+          {content.exercisePrompt?.trim() && (
             <div className="mt-10 rounded-2xl border border-forest-100 bg-white p-6">
               <h2 className="flex items-center gap-2 font-display text-lg font-extrabold text-forest-950">
                 <Dumbbell className="h-5 w-5 text-forest-600" />
@@ -172,6 +173,7 @@ export default async function LessonPage({
               <p className="mt-3 whitespace-pre-line leading-relaxed text-ink">
                 {content.exercisePrompt}
               </p>
+              <PracticeExercise lessonId={lessonRow.id} />
             </div>
           )}
 
@@ -224,6 +226,9 @@ export default async function LessonPage({
         {/* Sidebar — client, so the page stays statically rendered */}
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <LessonProgress
+            key={lessonRow.id}
+            requiresPractice={Boolean(content.exercisePrompt?.trim())}
+            requiresQuiz={Boolean(content.quiz?.length)}
             lessonId={lessonRow.id}
             activeLessonId={lessonRow.id}
             topicLessons={topicLessons.map((l) => ({

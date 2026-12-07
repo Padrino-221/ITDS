@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
 import type { QuizQuestion } from "@/lib/learn";
-import { saveQuizScore } from "@/app/learn/actions";
+import { submitLessonQuiz } from "@/app/learn/actions";
 import { cn } from "@/lib/utils";
 
 export default function QuizBlock({
@@ -17,6 +17,31 @@ export default function QuizBlock({
     questions.map(() => null)
   );
   const [submitted, setSubmitted] = useState(false);
+
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+
+  async function checkAnswers() {
+    if (submitted) {
+      setAnswers(questions.map(() => null));
+      setSubmitted(false);
+      return;
+    }
+    setPending(true);
+    setError("");
+    try {
+      const result = await submitLessonQuiz(lessonId, answers.map((answer) => answer ?? -1));
+      if (result.error) setError(result.error);
+      else {
+        setSubmitted(true);
+        if (result.saved) window.dispatchEvent(new Event("learn-progress-changed"));
+      }
+    } catch {
+      setError("We couldn’t submit your answers. Try again.");
+    } finally {
+      setPending(false);
+    }
+  }
 
   const score = questions.filter((q, i) => answers[i] === q.answer).length;
 
@@ -40,7 +65,7 @@ export default function QuizBlock({
                   <button
                     key={oi}
                     type="button"
-                    disabled={submitted}
+                    disabled={pending || submitted}
                     onClick={() =>
                       setAnswers((prev) =>
                         prev.map((a, i) => (i === qi ? oi : a))
@@ -95,21 +120,14 @@ export default function QuizBlock({
         )}
         <button
           type="button"
-          onClick={() => {
-            if (submitted) {
-              setAnswers(questions.map(() => null));
-              setSubmitted(false);
-            } else {
-              setSubmitted(true);
-              // Persist the best score for signed-in learners (no-op when anonymous).
-              void saveQuizScore(lessonId, score, questions.length);
-            }
-          }}
-          className="rounded-lg bg-forest-950 px-5 py-2.5 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-forest-800 hover:shadow-lg"
+          onClick={checkAnswers}
+          disabled={pending || (!submitted && answers.some((answer) => answer === null))}
+          className="rounded-lg bg-forest-950 px-5 py-2.5 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-forest-800 hover:shadow-lg disabled:opacity-60"
         >
-          {submitted ? "Try again" : "Check answers"}
+          {pending ? "Submitting…" : submitted ? "Try again" : "Check answers"}
         </button>
       </div>
+      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
     </div>
   );
 }

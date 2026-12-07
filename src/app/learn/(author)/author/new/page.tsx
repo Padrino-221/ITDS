@@ -2,13 +2,13 @@ import { FilePlus2 } from "lucide-react";
 import { getSubjects } from "@/lib/learn";
 import { createLesson } from "@/app/learn/actions";
 import { Select } from "@/components/admin/Dropdown";
-import { requireRole } from "@/lib/auth";
+import { LEARN_AUTHOR_ROLES, requireRole } from "@/lib/auth";
 import { absoluteUrl } from "@/lib/utils";
 
 export const metadata = { title: "New lesson — Authoring" };
 
 export default async function NewLessonPage() {
-  await requireRole(["LECTURER", "ADMIN"], absoluteUrl("/staff-panel/login"));
+  await requireRole(LEARN_AUTHOR_ROLES, absoluteUrl("/staff-panel/login"));
   const subjects = await getSubjects();
 
   return (

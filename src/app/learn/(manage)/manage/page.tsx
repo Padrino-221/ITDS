@@ -49,12 +49,17 @@ export default async function ManageCurriculumPage() {
             content are protected — empty them first.
           </p>
         </div>
-        <Link
-          href={learnUrl("/review")}
-          className="rounded-lg border border-forest-200 bg-white px-4 py-2 text-sm font-bold text-ink-soft transition-colors hover:border-gold-400 hover:text-gold-700"
-        >
-          Go to review queue
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link href={learnUrl("/manage/students")} className="rounded-lg bg-forest-950 px-4 py-2 text-sm font-bold text-white hover:bg-forest-800">
+            Students &amp; enrollments
+          </Link>
+          <Link
+            href={learnUrl("/review")}
+            className="rounded-lg border border-forest-200 bg-white px-4 py-2 text-sm font-bold text-ink-soft transition-colors hover:border-gold-400 hover:text-gold-700"
+          >
+            Go to review queue
+          </Link>
+        </div>
       </div>
 
       <QueryToast

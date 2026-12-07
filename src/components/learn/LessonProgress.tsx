@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Circle, ListChecks, SignpostBig } from "lucide-react";
-import { toggleLessonComplete } from "@/app/learn/actions";
+import { setLessonComplete } from "@/app/learn/actions";
 import { cn, learnUrl } from "@/lib/utils";
 
 export type TopicLesson = { id: string; slug: string; title: string };
@@ -18,30 +18,37 @@ export default function LessonProgress({
   topicLessons,
   subjectSlug,
   topicSlug,
+  requiresPractice,
+  requiresQuiz,
 }: {
   lessonId: string;
   activeLessonId: string;
   topicLessons: TopicLesson[];
   subjectSlug: string;
   topicSlug: string;
+  requiresPractice: boolean;
+  requiresQuiz: boolean;
 }) {
   const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
   const [signedIn, setSignedIn] = useState(false);
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [activities, setActivities] = useState({ practiceSubmitted: false, quizSubmitted: false });
+  const [error, setError] = useState("");
   const mountedRef = useRef(true);
 
   const refresh = useCallback(async () => {
     try {
       const [sessionRes, progressRes] = await Promise.all([
         fetch("/api/learn/session", { cache: "no-store" }),
-        fetch("/api/learn/progress", { cache: "no-store" }),
+        fetch(`/api/learn/progress?lessonId=${encodeURIComponent(lessonId)}`, { cache: "no-store" }),
       ]);
       const session = (await sessionRes.json()) as { user?: unknown };
-      const progress = (await progressRes.json()) as { completedIds?: string[] };
+      const progress = (await progressRes.json()) as { completedIds?: string[]; practiceSubmitted?: boolean; quizSubmitted?: boolean };
       if (!mountedRef.current) return;
       setSignedIn(Boolean(session?.user));
       setCompletedIds(new Set(progress?.completedIds ?? []));
+      setActivities({ practiceSubmitted: Boolean(progress.practiceSubmitted), quizSubmitted: Boolean(progress.quizSubmitted) });
     } catch {
       if (!mountedRef.current) return;
       setSignedIn(false);
@@ -49,7 +56,7 @@ export default function LessonProgress({
     } finally {
       if (mountedRef.current) setReady(true);
     }
-  }, []);
+  }, [lessonId]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -57,7 +64,10 @@ export default function LessonProgress({
     // nothing is set synchronously — the rule can't prove that statically.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
+    const refreshProgress = () => void refresh();
+    window.addEventListener("learn-progress-changed", refreshProgress);
     return () => {
+      window.removeEventListener("learn-progress-changed", refreshProgress);
       mountedRef.current = false;
     };
   }, [refresh]);
@@ -66,11 +76,22 @@ export default function LessonProgress({
   const pct = topicLessons.length ? Math.round((done / topicLessons.length) * 100) : 0;
   const isCompleted = completedIds.has(lessonId);
 
+  const remaining = [
+    requiresPractice && !activities.practiceSubmitted ? "practice exercise" : "",
+    requiresQuiz && !activities.quizSubmitted ? "quiz" : "",
+  ].filter(Boolean);
+  const locked = !isCompleted && remaining.length > 0;
+  const lockMessage = locked ? `Submit the ${remaining.join(" and ")} first.` : "";
+
   async function onToggle() {
     setSaving(true);
+    setError("");
     try {
-      await toggleLessonComplete(lessonId);
+      const result = await setLessonComplete(lessonId, !isCompleted);
+      if (result.error) setError(result.error);
       await refresh();
+    } catch {
+      setError("We couldn’t update this lesson. Try again.");
     } finally {
       setSaving(false);
     }
@@ -113,7 +134,7 @@ export default function LessonProgress({
             <button
               type="button"
               onClick={onToggle}
-              disabled={saving}
+              disabled={saving || locked}
               className={cn(
                 "mt-4 flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold transition-all hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-60",
                 isCompleted
@@ -131,6 +152,8 @@ export default function LessonProgress({
                 </>
               )}
             </button>
+            {lockMessage && <p className="mt-2 text-xs text-ink-soft">{lockMessage}</p>}
+            {error && <p role="alert" className="mt-2 text-xs text-red-700">{error}</p>}
           </>
         ) : (
           <p className="mt-3 text-sm leading-relaxed text-ink-soft">
@@ -194,6 +217,8 @@ export default function LessonProgress({
         is already visible. */}
     {signedIn && (
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-forest-100 bg-white/95 p-3 backdrop-blur lg:hidden">
+        {lockMessage && <p className="mb-1 text-center text-xs text-ink-soft">{lockMessage}</p>}
+        {error && <p role="alert" className="mb-1 text-center text-xs text-red-700">{error}</p>}
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">
@@ -209,7 +234,7 @@ export default function LessonProgress({
           <button
             type="button"
             onClick={onToggle}
-            disabled={saving}
+            disabled={saving || locked}
             className={cn(
               "inline-flex shrink-0 items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold transition-all disabled:opacity-60",
               isCompleted

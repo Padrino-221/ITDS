@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
   Code2,
   Dumbbell,
+  FileText,
   Heading2,
   List,
   MonitorPlay,
@@ -64,7 +65,9 @@ const LANGUAGE_LABELS: Record<string, string> = {
   bash: "Bash",
 };
 
-function makeBlock(type: ContentBlock["type"]): ContentBlock {
+type TextBlockType = Exclude<ContentBlock["type"], "pdf">;
+
+function makeBlock(type: TextBlockType): ContentBlock {
   switch (type) {
     case "heading":
       return { type, text: "", level: 2 };
@@ -85,6 +88,7 @@ const blockIcons: Record<ContentBlock["type"], React.ReactNode> = {
   code: <Code2 className="h-4 w-4" />,
   list: <List className="h-4 w-4" />,
   video: <Play className="h-4 w-4" />,
+  pdf: <FileText className="h-4 w-4" />,
 };
 
 const blockLabels: Record<ContentBlock["type"], string> = {
@@ -93,6 +97,7 @@ const blockLabels: Record<ContentBlock["type"], string> = {
   code: "Code block",
   list: "Bullet list",
   video: "YouTube video",
+  pdf: "PDF document",
 };
 
 function SectionCard({
@@ -136,38 +141,42 @@ export default function LessonEditor({ lesson }: { lesson: EditorLesson }) {
   );
   const [hasPlayground, setHasPlayground] = useState(lesson.hasPlayground);
 
-  const formRef = useRef<HTMLFormElement>(null);
-  const contentBodyRef = useRef<HTMLInputElement>(null);
-  const quizRef = useRef<HTMLInputElement>(null);
-  const submitReviewRef = useRef<HTMLInputElement>(null);
-  const serializedRef = useRef(false);
+  const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState("");
 
-  const locked = lesson.status === "IN_REVIEW";
-
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    if (serializedRef.current) {
-      serializedRef.current = false;
+  async function addPdf(file: File) {
+    setPdfError("");
+    if (file.size > 4 * 1024 * 1024) {
+      setPdfError("Choose a PDF no larger than 4 MB.");
       return;
     }
-    e.preventDefault();
-    // Detect which button was pressed so the server can save-only or
-    // save-and-submit — set fresh on every submit to avoid stale flags.
-    const submitter = (e.nativeEvent as SubmitEvent).submitter as
-      | HTMLButtonElement
-      | null;
-    submitReviewRef.current!.value =
-      submitter?.getAttribute("data-submit-review") === "true" ? "on" : "";
-    contentBodyRef.current!.value = JSON.stringify(blocks);
-    quizRef.current!.value = JSON.stringify(quiz);
-    serializedRef.current = true;
-    formRef.current?.requestSubmit();
+    setUploadingPdf(true);
+    try {
+      const data = new FormData();
+      data.set("kind", "lesson-pdf");
+      data.set("file", file);
+      const response = await fetch("/api/resources/upload", { method: "POST", body: data });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || typeof result?.url !== "string") {
+        setPdfError(result?.error ?? "The PDF could not be uploaded. Try again.");
+        return;
+      }
+      const title = file.name.replace(/\.pdf$/i, "").trim().slice(0, 250) || "Lesson PDF";
+      setBlocks((current) => [...current, { type: "pdf", title, url: result.url }]);
+    } catch {
+      setPdfError("The PDF could not be uploaded. Try again.");
+    } finally {
+      setUploadingPdf(false);
+    }
   }
+
+  const locked = lesson.status === "IN_REVIEW";
 
   function updateBlock(i: number, patch: Partial<ContentBlock>) {
     setBlocks((b) => b.map((blk, j) => (j === i ? ({ ...blk, ...patch } as ContentBlock) : blk)));
   }
 
-  function addBlock(type: ContentBlock["type"]) {
+  function addBlock(type: TextBlockType) {
     setBlocks((b) => [...b, makeBlock(type)]);
   }
 
@@ -190,10 +199,9 @@ export default function LessonEditor({ lesson }: { lesson: EditorLesson }) {
   }
 
   return (
-    <form ref={formRef} action={saveLesson.bind(null, lesson.id)} onSubmit={handleSubmit}>
-      <input type="hidden" name="contentBody" ref={contentBodyRef} />
-      <input type="hidden" name="quiz" ref={quizRef} />
-      <input type="hidden" name="submitReview" ref={submitReviewRef} />
+    <form action={saveLesson.bind(null, lesson.id)}>
+      <input type="hidden" name="contentBody" value={JSON.stringify(blocks)} />
+      <input type="hidden" name="quiz" value={JSON.stringify(quiz)} />
 
       {/* Status banner */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-forest-100 bg-white px-5 py-4">
@@ -411,6 +419,23 @@ export default function LessonEditor({ lesson }: { lesson: EditorLesson }) {
                       </button>
                     </div>
                   )}
+                  {block.type === "pdf" && (
+                    <div className="space-y-2">
+                      <label className="block text-sm font-medium text-forest-900">
+                        PDF title
+                        <input
+                          value={block.title}
+                          onChange={(event) => updateBlock(i, { title: event.target.value })}
+                          required
+                          maxLength={250}
+                          className={inputClass}
+                        />
+                      </label>
+                      <a href={block.url} target="_blank" rel="noreferrer" className="text-sm font-semibold text-forest-800 underline">
+                        Preview PDF
+                      </a>
+                    </div>
+                  )}
                   {block.type === "video" && (
                     <div>
                       <input
@@ -428,9 +453,11 @@ export default function LessonEditor({ lesson }: { lesson: EditorLesson }) {
               </div>
             ))}
 
+            {pdfError && <p role="alert" className="text-sm text-red-700">{pdfError}</p>}
+
             {/* Add block */}
             <div className="flex flex-wrap gap-2 pt-1">
-              {(["paragraph", "heading", "code", "list", "video"] as ContentBlock["type"][]).map((type) => (
+              {(["paragraph", "heading", "code", "list", "video"] as const).map((type) => (
                 <button
                   key={type}
                   type="button"
@@ -441,6 +468,21 @@ export default function LessonEditor({ lesson }: { lesson: EditorLesson }) {
                   {blockLabels[type]}
                 </button>
               ))}
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-forest-200 bg-white px-3 py-2 text-xs font-bold text-ink-soft hover:border-gold-400 focus-within:ring-2 focus-within:ring-forest-300">
+                <FileText className="h-4 w-4" aria-hidden="true" />
+                {uploadingPdf ? "Uploading PDF…" : "Add PDF"}
+                <input
+                  type="file"
+                  accept=".pdf,application/pdf"
+                  className="sr-only"
+                  disabled={uploadingPdf}
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    if (file) void addPdf(file);
+                  }}
+                />
+              </label>
             </div>
           </div>
         </SectionCard>
@@ -607,13 +649,16 @@ export default function LessonEditor({ lesson }: { lesson: EditorLesson }) {
         <div className="mt-8 flex flex-wrap gap-3">
           <button
             type="submit"
+              disabled={uploadingPdf}
             className="inline-flex items-center gap-2 rounded-xl bg-forest-950 px-6 py-3 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-forest-800 hover:shadow-lg"
           >
             Save draft
           </button>
           <button
             type="submit"
-            data-submit-review="true"
+              disabled={uploadingPdf}
+            name="submitReview"
+            value="on"
             className="inline-flex items-center gap-2 rounded-xl bg-gold-500 px-6 py-3 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-gold-600 hover:shadow-lg hover:shadow-gold-500/25"
           >
             <Send className="h-4 w-4" />

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { authenticate, createSession, destroySession, requireRole, resolveAuthorUserId } from "@/lib/auth";
+import { authenticate, createSession, destroySession, requireRole, resolveAuthorUserId, isAuthorOnlyRole, LEARN_AUTHOR_ROLES } from "@/lib/auth";
 import {
   authenticateLearner,
   createLearnerSession,
@@ -18,7 +18,7 @@ import {
 import { absoluteUrl, slugify, learnUrl } from "@/lib/utils";
 import { str, opt, bool } from "@/lib/form-utils";
 import type { ContentBlock, QuizQuestion, ExamQuestionInput } from "@/lib/learn";
-import { checkCertificateEligibilityFor, generateCertificateNo } from "@/lib/learn";
+import { checkCertificateEligibilityFor, generateCertificateNo, PUBLIC_LESSON_WHERE, resolvePublishedContent } from "@/lib/learn";
 
 // ---------------------------------------------------------------------------
 // Auth rate limiting (in-memory sliding window — fine for a single instance)
@@ -112,7 +112,7 @@ export async function signin(prev: { error?: string }, formData: FormData) {
   const staff = await authenticate(email, password);
   if (!staff) return { error: "Invalid email or password." };
   await createSession(staff);
-  redirect(learnUrl(staff.role === "LECTURER" ? "/author" : "/"));
+  redirect(learnUrl(isAuthorOnlyRole(staff.role) ? "/author" : "/"));
 }
 
 export async function signout() {
@@ -134,85 +134,97 @@ export async function staffSignout() {
 // Progress
 // ---------------------------------------------------------------------------
 
-export async function toggleLessonComplete(lessonId: string) {
+export async function enrollInCourse(subjectId: string) {
   const learner = await requireLearner();
-  const lesson = await prisma.lesson.findUnique({ where: { id: lessonId }, select: { id: true } });
-  if (!lesson) throw new Error("Lesson not found.");
+  const subject = await prisma.subject.findUnique({ where: { id: subjectId }, select: { id: true } });
+  if (!subject) return { error: "Course not found." };
 
-  const existing = await prisma.userProgress.findUnique({
-    where: { learnerId_lessonId: { learnerId: learner.id, lessonId } },
+  const key = { learnerId: learner.id, subjectId: subject.id };
+  await prisma.courseEnrollment.upsert({
+    where: { learnerId_subjectId: key },
+    create: key,
+    update: { subjectId: subject.id },
   });
-  if (existing) {
-    await prisma.userProgress.update({
-      where: { id: existing.id },
-      data: { completed: !existing.completed, completedAt: existing.completed ? null : new Date() },
-    });
-  } else {
-    await prisma.userProgress.create({
-      data: { learnerId: learner.id, lessonId, completed: true, completedAt: new Date() },
-    });
-  }
-  revalidateLearn();
+  return { enrolled: true };
 }
 
-/**
- * Record a self-graded quiz attempt. Keeps the best score per learner+lesson.
- * Anonymous learners are silently skipped (the quiz is still self-graded
- * in the browser either way).
- */
-export async function saveQuizScore(lessonId: string, score: number, total: number) {
-  const learner = await getLearnerSession();
-  if (!learner) return;
-  if (!Number.isInteger(score) || !Number.isInteger(total) || total < 1 || score < 0 || score > total) {
-    return;
-  }
-  const lesson = await prisma.lesson.findUnique({ where: { id: lessonId }, select: { id: true } });
-  if (!lesson) return;
+export async function setLessonComplete(lessonId: string, completed: boolean) {
+  const learner = await requireLearner();
+  const lesson = await prisma.lesson.findFirst({ where: { id: lessonId, ...PUBLIC_LESSON_WHERE } });
+  if (!lesson) return { error: "Lesson not found." };
 
-  const existing = await prisma.userProgress.findUnique({
-    where: { learnerId_lessonId: { learnerId: learner.id, lessonId } },
-  });
-  if (existing) {
-    await prisma.userProgress.update({
-      where: { id: existing.id },
-      data: {
-        bestScore:
-          existing.bestScore == null || score > existing.bestScore ? score : existing.bestScore,
-        bestScoreTotal:
-          existing.bestScore == null || score > existing.bestScore
-            ? total
-            : existing.bestScoreTotal,
-        attemptCount: { increment: 1 },
-        lastAttemptAt: new Date(),
-      },
-    });
-  } else {
-    await prisma.userProgress.create({
-      data: {
-        learnerId: learner.id,
-        lessonId,
-        completed: false,
-        bestScore: score,
-        bestScoreTotal: total,
-        attemptCount: 1,
-        lastAttemptAt: new Date(),
-      },
-    });
+  const key = { learnerId: learner.id, lessonId };
+  const where = { learnerId_lessonId: key };
+  if (completed) {
+    const activity = resolvePublishedContent(lesson);
+    const progress = await prisma.userProgress.findUnique({ where });
+    if ((activity.exercisePrompt?.trim() && !progress?.practiceResponse) ||
+        (activity.quiz?.length && !progress?.attemptCount)) {
+      return { error: "Submit this lesson’s practice exercise and quiz before marking it complete." };
+    }
   }
-  // Only the learner's dashboard changes — no need to bust every static lesson.
+
+  const data = { completed, completedAt: completed ? new Date() : null };
+  await prisma.userProgress.upsert({ where, update: data, create: { ...key, ...data } });
   revalidatePath("/learn/account");
+  return { success: true };
+}
+
+export async function submitLessonPractice(lessonId: string, response: string) {
+  const learner = await getLearnerSession();
+  if (!learner) return { error: "Sign in to submit your practice response." };
+  const answer = z.string().trim().min(1).max(5000).safeParse(response);
+  if (!answer.success) return { error: "Enter a response of up to 5,000 characters." };
+
+  const lesson = await prisma.lesson.findFirst({ where: { id: lessonId, ...PUBLIC_LESSON_WHERE } });
+  if (!lesson || !resolvePublishedContent(lesson).exercisePrompt?.trim()) {
+    return { error: "This lesson has no practice exercise." };
+  }
+
+  const key = { learnerId: learner.id, lessonId };
+  const data = { practiceResponse: answer.data };
+  await prisma.userProgress.upsert({ where: { learnerId_lessonId: key }, update: data, create: { ...key, ...data } });
+  return { success: true };
+}
+
+export async function submitLessonQuiz(lessonId: string, answers: number[]) {
+  const lesson = await prisma.lesson.findFirst({ where: { id: lessonId, ...PUBLIC_LESSON_WHERE } });
+  const quiz = lesson && resolvePublishedContent(lesson).quiz;
+  if (!quiz?.length || !Array.isArray(answers) || answers.length !== quiz.length ||
+      !quiz.every((question, index) => Number.isInteger(answers[index]) && answers[index] >= 0 && answers[index] < question.options.length)) {
+    return { error: "Answer every quiz question before submitting." };
+  }
+
+  const learner = await getLearnerSession();
+  if (!learner) return { saved: false };
+
+  const score = quiz.filter((question, index) => answers[index] === question.answer).length;
+  const key = { learnerId: learner.id, lessonId };
+  const lastAttemptAt = new Date();
+  await prisma.$transaction([
+    prisma.userProgress.upsert({
+      where: { learnerId_lessonId: key },
+      create: { ...key, attemptCount: 1, lastAttemptAt },
+      update: { attemptCount: { increment: 1 }, lastAttemptAt },
+    }),
+    prisma.userProgress.updateMany({
+      where: { ...key, OR: [{ bestScore: null }, { bestScore: { lt: score } }] },
+      data: { bestScore: score, bestScoreTotal: quiz.length },
+    }),
+  ]);
+  revalidatePath("/learn/account");
+  return { saved: true };
 }
 
 // ---------------------------------------------------------------------------
 // Authoring (staff accounts — lecturers, editors and admins)
 // ---------------------------------------------------------------------------
 
-const AUTHOR_ROLES = ["LECTURER", "ADMIN"] as const;
 const AUTHOR_LOGIN = absoluteUrl("/staff-panel/login");
 
 /** Author or admin — and only the lesson's own author unless admin. */
 async function authorGuard(lessonId: string) {
-  const user = await requireRole([...AUTHOR_ROLES], AUTHOR_LOGIN);
+  const user = await requireRole(LEARN_AUTHOR_ROLES, AUTHOR_LOGIN);
   const authorId = await resolveAuthorUserId(user);
   const lesson = await prisma.lesson.findUnique({
     where: { id: lessonId },
@@ -229,7 +241,7 @@ async function authorGuard(lessonId: string) {
 }
 
 export async function createLesson(formData: FormData) {
-  const user = await requireRole([...AUTHOR_ROLES], AUTHOR_LOGIN);
+  const user = await requireRole(LEARN_AUTHOR_ROLES, AUTHOR_LOGIN);
   const subjectId = str(formData, "subjectId");
   const topicTitle = str(formData, "topicTitle");
   const title = str(formData, "title");
@@ -293,7 +305,7 @@ export async function saveLesson(lessonId: string, formData: FormData) {
 
   // Keep only well-formed blocks (unknown shapes are dropped at render anyway,
   // but sanitizing here keeps the stored JSON tidy and predictable).
-  const BLOCK_TYPES = new Set(["heading", "paragraph", "code", "list", "video"]);
+  const BLOCK_TYPES = new Set(["heading", "paragraph", "code", "list", "video", "pdf"]);
   let contentBody: ContentBlock[] = [];
   try {
     const body = JSON.parse(parsed.data.contentBody || "[]");
@@ -303,7 +315,11 @@ export async function saveLesson(lessonId: string, formData: FormData) {
           !!b &&
           typeof b === "object" &&
           typeof (b as ContentBlock).type === "string" &&
-          BLOCK_TYPES.has((b as ContentBlock).type)
+          BLOCK_TYPES.has((b as ContentBlock).type) &&
+          (b.type !== "pdf" || (
+            typeof b.title === "string" && b.title.trim().length > 0 && b.title.length <= 250 &&
+            typeof b.url === "string" && /^\/uploads\/lesson-pdf-[a-f0-9-]{36}\.pdf$/.test(b.url)
+          ))
       );
     }
   } catch {
@@ -418,7 +434,7 @@ export async function requestChanges(lessonId: string, formData: FormData) {
  * Admins can delete any lesson. Learner progress on the lesson cascades.
  */
 export async function deleteLesson(lessonId: string, backTo?: string) {
-  const user = await requireRole(["LECTURER", "ADMIN"], absoluteUrl("/staff-panel/login"));
+  const user = await requireRole(LEARN_AUTHOR_ROLES, AUTHOR_LOGIN);
   const authorId = await resolveAuthorUserId(user);
   const lesson = await prisma.lesson.findUnique({ where: { id: lessonId } });
   if (!lesson) throw new Error("Lesson not found.");

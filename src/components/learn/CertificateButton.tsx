@@ -1,20 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Award,
-  Clock,
-  ExternalLink,
-  Loader2,
-  LogIn,
-  Mail,
-  Phone,
-  Printer,
-} from "lucide-react";
+import { Award, Loader2 } from "lucide-react";
 import { learnUrl } from "@/lib/utils";
 import { claimCertificate } from "@/app/learn/actions";
+import { PrimaryButton, PrimaryLink } from "@/components/admin/ui";
+import CertificatePrintHelp, { type CertificateContact } from "./CertificatePrintHelp";
 
 type EligibilityResult = {
   eligible: boolean;
@@ -26,12 +18,6 @@ type EligibilityResult = {
   examsPassed?: number;
   examsTotal?: number;
   needsAuth?: boolean;
-};
-
-export type CertificateContact = {
-  phone: string;
-  email: string;
-  hours?: string;
 };
 
 export default function CertificateButton({
@@ -51,11 +37,12 @@ export default function CertificateButton({
 
   const fetchEligibility = useCallback(async () => {
     try {
-      const res = await fetch(`/api/learn/certificate/check?subjectId=${subjectId}`);
+      const res = await fetch(`/api/learn/certificate/check?subjectId=${encodeURIComponent(subjectId)}`, { cache: "no-store" });
       if (res.status === 401) {
         setEligibility({ eligible: false, hasCertificate: false, needsAuth: true });
         return;
       }
+      if (!res.ok) throw new Error("Eligibility unavailable");
       setEligibility(await res.json());
     } catch {
       setEligibility({
@@ -100,163 +87,67 @@ export default function CertificateButton({
   }
 
   return (
-    <div className="rounded-2xl border border-gold-200 bg-gold-50 p-6">
-      <div className="flex items-start gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gold-100">
-          <Award className="h-6 w-6 text-gold-600" />
+    <section aria-label="Course certificate">
+      <div className="rounded-2xl border border-forest-100 bg-white p-5 sm:p-6">
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold-50 text-gold-700">
+            <Award className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="font-display text-lg font-extrabold text-forest-950">Course certificate</h2>
+            <p className="mt-1 break-words text-sm leading-relaxed text-ink-soft">
+              Complete the lessons and pass the required exams in {subjectName} to earn a free certificate.
+            </p>
+          </div>
         </div>
-        <div className="flex-1">
-          <h3 className="font-display text-lg font-extrabold text-forest-950">
-            Certificate of Completion
-          </h3>
-          <p className="mt-1 text-sm text-ink-soft">
-            Complete all lessons and pass all exams in {subjectName} to earn
-            your <span className="font-bold text-gold-700">free certificate</span>.
+
+        {loading ? (
+          <p role="status" className="mt-4 flex items-center gap-2 text-sm text-ink-soft">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Checking your progress…
           </p>
-
-          {loading && (
-            <div className="mt-4 flex items-center gap-2 text-sm text-ink-soft">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Checking your progress…
-            </div>
-          )}
-
-          {!loading && eligibility && (
-            <div className="mt-4">
-              {eligibility.needsAuth ? (
-                <Link
-                  href={learnUrl("/account/signin")}
-                  className="inline-flex items-center gap-2 rounded-xl bg-forest-950 px-5 py-2.5 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-forest-800 hover:shadow-lg"
-                >
-                  <LogIn className="h-4 w-4" />
-                  Sign in to earn your certificate
-                </Link>
-              ) : eligibility.hasCertificate && eligibility.certificate ? (
-                <Link
-                  href={learnUrl(`/certificate/${eligibility.certificate.id}`)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-emerald-700 hover:shadow-lg"
-                >
-                  <Award className="h-4 w-4" />
-                  View your certificate
-                  <ExternalLink className="h-4 w-4" />
-                </Link>
-              ) : eligibility.eligible ? (
-                <button
-                  onClick={handleClaim}
-                  disabled={claiming}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gold-500 px-5 py-2.5 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-gold-600 hover:shadow-lg hover:shadow-gold-500/25 disabled:opacity-50"
-                >
-                  {claiming ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Issuing…
-                    </>
-                  ) : (
-                    <>
-                      <Award className="h-4 w-4" />
-                      Get your free certificate
-                    </>
+        ) : eligibility && (
+          <div className="mt-4">
+            {eligibility.needsAuth ? (
+              <PrimaryLink href={learnUrl("/account/signin")} className="min-h-11 w-full justify-center sm:w-auto">Sign in to earn a certificate</PrimaryLink>
+            ) : eligibility.hasCertificate && eligibility.certificate ? (
+              <PrimaryLink href={learnUrl(`/certificate/${eligibility.certificate.id}`)} className="min-h-11 w-full justify-center sm:w-auto">View certificate</PrimaryLink>
+            ) : eligibility.eligible ? (
+              <PrimaryButton type="button" onClick={handleClaim} pending={claiming} className="min-h-11 w-full sm:w-auto">
+                {claiming ? "Issuing certificate…" : "Get free certificate"}
+              </PrimaryButton>
+            ) : (
+              <>
+                {eligibility.reason && <p className="text-sm text-ink-soft">{eligibility.reason}</p>}
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {eligibility.completed !== undefined && eligibility.total !== undefined && (
+                    <ProgressRow label="Lessons completed" value={eligibility.completed} max={eligibility.total} />
                   )}
-                </button>
-              ) : (
-                <div>
-                  <p className="text-sm text-gold-700">{eligibility.reason}</p>
-                  {(eligibility.completed !== undefined ||
-                    eligibility.examsPassed !== undefined) && (
-                    <div className="mt-2 space-y-1.5">
-                      {eligibility.completed !== undefined &&
-                        eligibility.total !== undefined && (
-                          <ProgressRow
-                            label={`${eligibility.completed}/${eligibility.total} lessons completed`}
-                            value={eligibility.completed}
-                            max={eligibility.total}
-                          />
-                        )}
-                      {eligibility.examsPassed !== undefined &&
-                        eligibility.examsTotal !== undefined && (
-                          <ProgressRow
-                            label={`${eligibility.examsPassed}/${eligibility.examsTotal} exams passed`}
-                            value={eligibility.examsPassed}
-                            max={eligibility.examsTotal}
-                          />
-                        )}
-                    </div>
+                  {eligibility.examsPassed !== undefined && eligibility.examsTotal !== undefined && eligibility.examsTotal > 0 && (
+                    <ProgressRow label="Exams passed" value={eligibility.examsPassed} max={eligibility.examsTotal} />
                   )}
-                  <button
-                    onClick={recheck}
-                    className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-gold-700 underline underline-offset-2 hover:text-gold-800"
-                  >
-                    Recheck progress
-                  </button>
                 </div>
-              )}
-
-              {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
-            </div>
-          )}
-
-          <HardCopyNote contact={contact} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function HardCopyNote({ contact }: { contact: CertificateContact }) {
-  return (
-    <div className="mt-4 rounded-xl border border-gold-200 bg-white/60 p-3">
-      <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gold-700">
-        <Printer className="h-3.5 w-3.5" />
-        Need a printed copy?
-      </p>
-      <p className="mt-1 text-xs leading-relaxed text-ink-soft">
-        The soft copy is free. To request a hard copy, call the department — payment
-        for printed copies is arranged directly with the department.
-      </p>
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft">
-        <a
-          href={`tel:${contact.phone.replace(/\s/g, "")}`}
-          className="inline-flex items-center gap-1.5 font-semibold text-forest-900 hover:text-gold-700"
-        >
-          <Phone className="h-3.5 w-3.5" />
-          {contact.phone}
-        </a>
-        <a
-          href={`mailto:${contact.email}`}
-          className="inline-flex items-center gap-1.5 font-semibold text-forest-900 hover:text-gold-700"
-        >
-          <Mail className="h-3.5 w-3.5" />
-          {contact.email}
-        </a>
-        {contact.hours && (
-          <span className="inline-flex items-center gap-1.5">
-            <Clock className="h-3.5 w-3.5" />
-            {contact.hours}
-          </span>
+                <button type="button" onClick={recheck} className="inline-flex min-h-11 items-center text-sm font-semibold text-forest-800 underline underline-offset-2">Recheck progress</button>
+              </>
+            )}
+            {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+          </div>
         )}
       </div>
-    </div>
+      <CertificatePrintHelp contact={contact} />
+    </section>
   );
 }
 
-function ProgressRow({
-  label,
-  value,
-  max,
-}: {
-  label: string;
-  value: number;
-  max: number;
-}) {
+function ProgressRow({ label, value, max }: { label: string; value: number; max: number }) {
   return (
-    <div>
-      <div className="h-2 w-48 overflow-hidden rounded-full bg-gold-200">
-        <div
-          className="h-full bg-gold-500 transition-all"
-          style={{ width: `${max > 0 ? (value / max) * 100 : 0}%` }}
-        />
+    <div className="min-w-0 rounded-lg bg-forest-50 p-3">
+      <div className="flex flex-wrap justify-between gap-1 text-sm">
+        <span className="font-medium text-forest-900">{label}</span>
+        <span className="font-semibold tabular-nums text-forest-950">{value} / {max}</span>
       </div>
-      <p className="mt-1 text-xs text-gold-600">{label}</p>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-forest-100" aria-hidden="true">
+        <div className="h-full bg-gold-600" style={{ width: `${max > 0 ? Math.min(100, (value / max) * 100) : 0}%` }} />
+      </div>
     </div>
   );
 }

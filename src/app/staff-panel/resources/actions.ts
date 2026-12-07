@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/auth";
+import { requireCmsEditor } from "@/lib/auth";
 import { str, opt } from "@/lib/form-utils";
 import { removeUploadFile } from "@/lib/uploads";
 
@@ -13,7 +13,7 @@ function revalidateResources() {
 }
 
 export async function upsertResource(formData: FormData) {
-  await requireAuth();
+  await requireCmsEditor();
   const id = str(formData, "id");
   const title = str(formData, "title");
   const description = str(formData, "description");
@@ -60,7 +60,7 @@ export async function upsertResource(formData: FormData) {
 }
 
 export async function deleteResource(id: string) {
-  await requireAuth();
+  await requireCmsEditor();
   if (!id) return;
   const existing = await prisma.resource.findUnique({ where: { id }, select: { fileUrl: true } });
   await prisma.resource.delete({ where: { id } }).catch(() => null);

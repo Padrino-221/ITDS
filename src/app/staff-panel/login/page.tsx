@@ -1,13 +1,13 @@
 import Link from "next/link";
 import Image from "next/image";
 import LoginForm from "@/components/admin/LoginForm";
-import { getSession } from "@/lib/auth";
+import { getSession, isAuthorOnlyRole, learnAuthorUrl } from "@/lib/auth";
 import { redirect } from "next/navigation";
 export const metadata = { title: "Staff Login" };
 
 export default async function LoginPage() {
   const session = await getSession();
-  if (session) redirect(session.role === "LECTURER" ? "/learn/author" : "/staff-panel");
+  if (session) redirect(isAuthorOnlyRole(session.role) ? learnAuthorUrl() : "/staff-panel");
 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-forest-950 px-4">

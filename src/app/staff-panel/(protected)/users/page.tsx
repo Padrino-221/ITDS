@@ -5,12 +5,12 @@ import { formatDate } from "@/lib/utils";
 import {
   AdminPageHeader,
   DataTable,
-  PAGE_SIZE,
   SecondaryButton,
 } from "@/components/admin/ui";
 import { Select } from "@/components/admin/Dropdown";
 import { SavedToast } from "@/components/admin/SavedToast";
 import DeleteButton from "@/components/admin/DeleteButton";
+import AddUserModal from "@/components/admin/AddUserModal";
 import ResetPasswordModal from "@/components/admin/ResetPasswordModal";
 import { deleteUser, updateUserRole } from "@/app/staff-panel/actions";
 
@@ -22,33 +22,32 @@ export default async function AdminUsersPage({
   const { saved, page: pageParam } = await searchParams;
   const page = Math.max(1, parseInt(pageParam ?? "1", 10) || 1);
   const session = await requireAdmin();
-  const [users, total] = await Promise.all([
-    prisma.user.findMany({
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        createdAt: true,
-        _count: { select: { authoredLessons: true } },
-      },
-      orderBy: { createdAt: "asc" },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-    }),
-    prisma.user.count(),
-  ]);
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pageSize = 10;
+  const total = await prisma.user.count();
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(page, totalPages);
+  const users = await prisma.user.findMany({
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      createdAt: true,
+      _count: { select: { authoredLessons: true } },
+    },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    skip: (safePage - 1) * pageSize,
+    take: pageSize,
+  });
 
   return (
     <div className="space-y-6">
       <AdminPageHeader
         title="Users"
-        description="Manage staff accounts that can edit website content. Only administrators can access this page."
-
+        description={`${total} ${total === 1 ? "account" : "accounts"} · CMS and E-Learning`}
+        action={<AddUserModal key={saved ?? "add-user"} />}
       />
-      <SavedToast saved={saved} />
+      <SavedToast key={saved} saved={saved} />
 
       <DataTable
         rows={users}
@@ -84,10 +83,12 @@ export default async function AdminUsersPage({
                   name="role"
                   defaultValue={user.role}
                   size="sm"
-                  className="w-28"
+                  className="w-40"
                   options={[
                     { value: "EDITOR", label: "Editor" },
                     { value: "ADMIN", label: "Admin" },
+                    { value: "LECTURER", label: "Lecturer" },
+                    { value: "TUTOR", label: "E-Learning Tutor" },
                   ]}
                 />
                 <SecondaryButton type="submit" size="sm">
@@ -132,7 +133,7 @@ export default async function AdminUsersPage({
 
       <p className="flex items-center gap-2 text-xs text-ink-soft">
         <ShieldCheck className="h-4 w-4 text-gold-600" />
-        Admin accounts can manage users and all content. Editor accounts can manage all content but not users.
+        Tutors can author and submit their own lessons for review.
       </p>
     </div>
   );

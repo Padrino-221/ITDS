@@ -26,16 +26,15 @@ export default async function CertificateDetailPage({
   const contact = await getContact();
 
   return (
-    <div className="min-h-screen bg-paper py-8 print:bg-white print:p-0">
-      <CertificateView
-        certificate={{
-          certificateNo: certificate.certificateNo,
-          issuedAt: certificate.issuedAt.toISOString(),
-          learnerName: learner.name,
-          subjectName: certificate.subject.name,
-        }}
-        contact={{ phone: contact.phone, email: contact.email, hours: contact.hours }}
-      />
-    </div>
+    <CertificateView
+      certificate={{
+        id: certificate.id,
+        certificateNo: certificate.certificateNo,
+        issuedAt: certificate.issuedAt.toISOString(),
+        learnerName: learner.name,
+        subjectName: certificate.subject.name,
+      }}
+      contact={{ phone: contact.phone, email: contact.email, hours: contact.hours }}
+    />
   );
 }

@@ -1,3 +1,4 @@
+import { ExternalLink, FileText } from "lucide-react";
 import type { ContentBlock } from "@/lib/learn";
 import CodeBlock from "@/components/learn/CodeBlock";
 import YouTubeEmbed from "@/components/learn/YouTubeEmbed";
@@ -44,6 +45,24 @@ export default function LessonContent({ blocks }: { blocks: ContentBlock[] }) {
                   <li key={j}>{item}</li>
                 ))}
               </ul>
+            );
+          case "pdf":
+            return (
+              <a
+                key={i}
+                href={block.url}
+                target="_blank"
+                rel="noreferrer"
+                className="my-4 flex items-center gap-3 rounded-xl border border-forest-100 bg-white p-4 text-sm font-semibold text-forest-900 hover:border-gold-400"
+              >
+                <FileText aria-hidden="true" className="h-5 w-5 shrink-0 text-forest-700" />
+                <span className="min-w-0 flex-1 break-words">{block.title}</span>
+                <span className="inline-flex shrink-0 items-center gap-1.5">
+                  <span className="sr-only sm:not-sr-only">View PDF</span>
+                  <ExternalLink aria-hidden="true" className="h-4 w-4" />
+                  <span className="sr-only">(opens in a new tab)</span>
+                </span>
+              </a>
             );
           case "video":
             return <YouTubeEmbed key={i} url={block.url} />;

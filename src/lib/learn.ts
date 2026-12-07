@@ -12,7 +12,8 @@ export type ContentBlock =
   | { type: "paragraph"; text: string }
   | { type: "code"; code: string; language?: string }
   | { type: "list"; items: string[] }
-  | { type: "video"; url: string };
+  | { type: "video"; url: string }
+  | { type: "pdf"; url: string; title: string };
 
 export type QuizQuestion = {
   question: string;
@@ -72,9 +73,9 @@ export function resolvePublishedContent(lesson: LessonLike): LessonContent {
     hasPlayground: snap?.hasPlayground ?? false,
     playgroundLang: snap?.playgroundLang ?? lesson.playgroundLang,
     starterCode: snap?.starterCode ?? lesson.starterCode,
-    exercisePrompt: snap?.exercisePrompt ?? lesson.exercisePrompt,
-    quiz: asArray<QuizQuestion>(snap?.quiz ?? lesson.quiz).length
-      ? asArray<QuizQuestion>(snap?.quiz ?? lesson.quiz)
+    exercisePrompt: snap ? (snap.exercisePrompt ?? null) : lesson.exercisePrompt,
+    quiz: asArray<QuizQuestion>(snap ? snap.quiz : lesson.quiz).length
+      ? asArray<QuizQuestion>(snap ? snap.quiz : lesson.quiz)
       : null,
   };
 }
@@ -95,7 +96,7 @@ export const LESSON_STATUS_TONE: Record<LessonStatus, string> = {
 
 // A lesson is publicly visible when it is published, or when a published
 // version exists as a snapshot (i.e. it is mid-revision).
-const PUBLIC_LESSON_WHERE: Prisma.LessonWhereInput = {
+export const PUBLIC_LESSON_WHERE: Prisma.LessonWhereInput = {
   OR: [{ status: "PUBLISHED" }, { publishedSnapshot: { not: Prisma.DbNull } }],
 };
 
@@ -112,6 +113,8 @@ export function flattenBlocks(blocks: unknown): string {
           return b.code;
         case "list":
           return b.items.join(" ");
+        case "pdf":
+          return b.title;
         case "video": {
           // Extract video ID as searchable text so video lessons are discoverable.
           const ytMatch = b.url.match(/(?:youtu\.be\/|watch\?v=|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
@@ -132,7 +135,7 @@ export function readingMinutes(content: Pick<LessonContent, "objective" | "conte
     ...asArray<ContentBlock>(content.contentBody).map((b) => {
       if (b.type === "list") return b.items.join(" ");
       if (b.type === "code") return b.code;
-      if (b.type === "video") return "";
+      if (b.type === "video" || b.type === "pdf") return "";
       return b.text;
     }),
   ].join(" ");

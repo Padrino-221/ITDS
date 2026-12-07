@@ -12,7 +12,9 @@ import {
   destroySession,
   hashPassword,
   requireAdmin,
-  requireAuth,
+  isAuthorOnlyRole,
+  learnAuthorUrl,
+  requireCmsEditor,
 } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
 import { removeUploadFile } from "@/lib/uploads";
@@ -70,11 +72,7 @@ export async function login(prev: { error?: string }, formData: FormData) {
     return { error: "Invalid email or password." };
   }
   await createSession(user);
-  // Lecturers don't get content management — they author e-learning lessons
-  // on /learn, so send them straight to the author dashboard.
-  if (user.role === "LECTURER") {
-    redirect("/learn/author");
-  }
+  if (isAuthorOnlyRole(user.role)) redirect(learnAuthorUrl());
   redirect("/staff-panel");
 }
 
@@ -102,7 +100,7 @@ const newsSchema = z.object({
 });
 
 export async function createNews(formData: FormData) {
-  await requireAuth();
+  await requireCmsEditor();
   const parsed = newsSchema.safeParse({
     title: str(formData, "title"),
     category: str(formData, "category"),
@@ -128,7 +126,7 @@ export async function createNews(formData: FormData) {
 }
 
 export async function updateNews(id: string, formData: FormData) {
-  await requireAuth();
+  await requireCmsEditor();
   const existing = await prisma.newsPost.findUnique({ where: { id } });
   const parsed = newsSchema.safeParse({
     title: str(formData, "title"),
@@ -153,7 +151,7 @@ export async function updateNews(id: string, formData: FormData) {
 }
 
 export async function deleteNews(id: string) {
-  await requireAuth();
+  await requireCmsEditor();
   const existing = await prisma.newsPost.findUnique({ where: { id } });
   await prisma.newsPost.delete({ where: { id } });
   if (existing?.image) await removeUploadFile(existing.image);
@@ -173,7 +171,7 @@ const researchSchema = z.object({
 });
 
 export async function createResearchArea(formData: FormData) {
-  await requireAuth();
+  await requireCmsEditor();
   const parsed = researchSchema.safeParse({
     title: str(formData, "title"),
     description: str(formData, "description"),
@@ -191,7 +189,7 @@ export async function createResearchArea(formData: FormData) {
 }
 
 export async function updateResearchArea(id: string, formData: FormData) {
-  await requireAuth();
+  await requireCmsEditor();
   const existing = await prisma.researchArea.findUnique({ where: { id } });
   const parsed = researchSchema.safeParse({
     title: str(formData, "title"),
@@ -216,7 +214,7 @@ export async function updateResearchArea(id: string, formData: FormData) {
 }
 
 export async function deleteResearchArea(id: string) {
-  await requireAuth();
+  await requireCmsEditor();
   const existing = await prisma.researchArea.findUnique({ where: { id } });
   await prisma.researchArea.delete({ where: { id } });
   if (existing?.image) await removeUploadFile(existing.image);
@@ -235,7 +233,7 @@ const programSchema = z.object({
 });
 
 export async function updateProgram(id: string, formData: FormData) {
-  await requireAuth();
+  await requireCmsEditor();
   const parsed = programSchema.safeParse({
     overview: str(formData, "overview"),
     learningObjectives: str(formData, "learningObjectives"),
@@ -268,7 +266,7 @@ const jsonFields = [
 ] as const;
 
 export async function updateSettings(page: string, formData: FormData) {
-  await requireAuth();
+  await requireCmsEditor();
 
   const pastHeadsRaw = str(formData, "past_heads");
   const pastHeads = pastHeadsRaw ? z.array(z.object({
@@ -402,7 +400,7 @@ export async function updateSettings(page: string, formData: FormData) {
 // ------------------------------------------------------------------
 
 export async function toggleMessageRead(id: string) {
-  await requireAuth();
+  await requireCmsEditor();
   const message = await prisma.contactMessage.findUnique({ where: { id } });
   if (message) {
     await prisma.contactMessage.update({
@@ -414,7 +412,7 @@ export async function toggleMessageRead(id: string) {
 }
 
 export async function deleteMessage(id: string) {
-  await requireAuth();
+  await requireCmsEditor();
   await prisma.contactMessage.delete({ where: { id } });
   revalidatePath("/staff-panel/messages");
 }
@@ -424,7 +422,7 @@ export async function deleteMessage(id: string) {
 // ------------------------------------------------------------------
 
 export async function toggleAlumniSurveyRead(id: string) {
-  await requireAuth();
+  await requireCmsEditor();
   const response = await prisma.alumniSurveyResponse.findUnique({ where: { id } });
   if (response) {
     await prisma.alumniSurveyResponse.update({
@@ -436,13 +434,13 @@ export async function toggleAlumniSurveyRead(id: string) {
 }
 
 export async function deleteAlumniSurveyResponse(id: string) {
-  await requireAuth();
+  await requireCmsEditor();
   await prisma.alumniSurveyResponse.delete({ where: { id } });
   revalidatePath("/staff-panel/alumni-survey");
 }
 
 export async function exportAlumniSurveyData() {
-  await requireAuth();
+  await requireCmsEditor();
   return prisma.alumniSurveyResponse.findMany({
     orderBy: { createdAt: "desc" },
   });
@@ -453,7 +451,7 @@ export async function exportAlumniSurveyData() {
 // ------------------------------------------------------------------
 
 export async function deleteSubscriber(id: string) {
-  await requireAuth();
+  await requireCmsEditor();
   await prisma.newsletterSubscriber.delete({ where: { id } });
   revalidatePath("/staff-panel/subscribers");
 }
@@ -478,7 +476,7 @@ export async function createUser(formData: FormData) {
     throw new Error("A user with this email already exists.");
   }
 
-  const allowedRoles: Role[] = ["ADMIN", "EDITOR", "LECTURER"];
+  const allowedRoles: Role[] = ["ADMIN", "EDITOR", "LECTURER", "TUTOR"];
   const safeRole = allowedRoles.includes(role) ? role : "EDITOR";
 
   await prisma.user.create({
@@ -490,12 +488,11 @@ export async function createUser(formData: FormData) {
     },
   });
   revalidatePath("/staff-panel/users");
-  redirect("/staff-panel/users?saved=1");
+  redirect(`/staff-panel/users?saved=${Date.now()}`);
 }
 
 export async function deleteUser(id: string) {
-  await requireAdmin();
-  const session = await requireAuth();
+  const session = await requireAdmin();
   if (session.id === id) {
     throw new Error("You cannot delete your own account.");
   }
@@ -528,7 +525,7 @@ export async function resetUserPassword(id: string, formData: FormData) {
 export async function updateUserRole(id: string, formData: FormData) {
   await requireAdmin();
   const role = str(formData, "role") as Role;
-  const allowedRoles: Role[] = ["ADMIN", "EDITOR", "LECTURER"];
+  const allowedRoles: Role[] = ["ADMIN", "EDITOR", "LECTURER", "TUTOR"];
   const safeRole = allowedRoles.includes(role) ? role : "EDITOR";
   await prisma.user.update({
     where: { id },
@@ -548,7 +545,7 @@ const galleryImageSchema = z.object({
 });
 
 export async function createGalleryImage(formData: FormData) {
-  await requireAuth();
+  await requireCmsEditor();
   const parsed = galleryImageSchema.safeParse({
     src: str(formData, "src"),
     caption: opt(formData, "caption") ?? undefined,
@@ -563,7 +560,7 @@ export async function createGalleryImage(formData: FormData) {
 }
 
 export async function updateGalleryImage(id: string, formData: FormData) {
-  await requireAuth();
+  await requireCmsEditor();
   const existing = await prisma.galleryImage.findUnique({ where: { id } });
   const parsed = galleryImageSchema.safeParse({
     src: str(formData, "src"),
@@ -585,7 +582,7 @@ export async function updateGalleryImage(id: string, formData: FormData) {
 }
 
 export async function deleteGalleryImage(id: string) {
-  await requireAuth();
+  await requireCmsEditor();
   const existing = await prisma.galleryImage.findUnique({ where: { id } });
   await prisma.galleryImage.delete({ where: { id } });
   if (existing?.src) await removeUploadFile(existing.src);

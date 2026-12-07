@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/api/learn/certificate/*/pdf": ["./public/fonts/*.ttf", "./public/itds-logo-embed.png"],
+  },
   experimental: {
     serverActions: {
       // Settings and editor forms submit uploaded images as base64 data URLs

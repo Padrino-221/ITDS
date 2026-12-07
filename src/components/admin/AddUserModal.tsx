@@ -67,6 +67,7 @@ export default function AddUserModal() {
                     defaultValue="EDITOR"
                     options={[
                       { value: "EDITOR", label: "Editor — can manage content" },
+                      { value: "TUTOR", label: "E-Learning Tutor — can author lessons" },
                       { value: "LECTURER", label: "Lecturer — can author e-learning lessons" },
                       { value: "ADMIN", label: "Admin — full access" },
                     ]}

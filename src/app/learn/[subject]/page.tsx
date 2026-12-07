@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { ChevronRight } from "lucide-react";
 import { PageHeader, EmptyState } from "@/components/ui";
 import SubjectLessonList from "@/components/learn/SubjectLessonList";
+import CourseEnrollment from "@/components/learn/CourseEnrollment";
 import CertificateButton from "@/components/learn/CertificateButton";
 import { getSubjectWithTopics, getSubjects } from "@/lib/learn";
 import { getContact } from "@/lib/settings";
@@ -75,6 +76,7 @@ export default async function SubjectPage({
       />
 
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-16 lg:px-8">
+        <CourseEnrollment key={subject.id} subjectId={subject.id} />
         <SubjectLessonList
           subjectSlug={subject.slug}
           topics={subject.topics.map((t) => ({
@@ -98,7 +100,7 @@ export default async function SubjectPage({
         )}
 
         {/* Certificate section */}
-        <div className="mt-10">
+        <div className="mt-10 max-w-2xl">
           <CertificateButton
             subjectId={subject.id}
             subjectName={subject.name}

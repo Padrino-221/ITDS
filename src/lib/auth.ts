@@ -3,7 +3,7 @@ import { compare, hash } from "bcryptjs";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "./prisma";
-import { LEARN_URL, SITE_URL } from "./utils";
+import { learnUrl, LEARN_URL, SITE_URL } from "./utils";
 
 const COOKIE_NAME = "itds_session";
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -40,7 +40,13 @@ export async function cookieDomain(): Promise<string> {
   return match ? `.${match}` : "";
 }
 
-export type SessionRole = "ADMIN" | "EDITOR" | "LECTURER";
+export type SessionRole = "ADMIN" | "EDITOR" | "LECTURER" | "TUTOR";
+
+export const LEARN_AUTHOR_ROLES: readonly SessionRole[] = ["ADMIN", "LECTURER", "TUTOR"];
+
+export function isAuthorOnlyRole(role: SessionRole): boolean {
+  return role === "LECTURER" || role === "TUTOR";
+}
 
 export type SessionUser = {
   id: string;
@@ -49,7 +55,7 @@ export type SessionUser = {
   role: SessionRole;
 };
 
-const VALID_ROLES: SessionRole[] = ["ADMIN", "EDITOR", "LECTURER"];
+const VALID_ROLES: SessionRole[] = ["ADMIN", "EDITOR", "LECTURER", "TUTOR"];
 
 export async function hashPassword(password: string): Promise<string> {
   return hash(password, 12);
@@ -113,11 +119,15 @@ export async function getSession(): Promise<SessionUser | null> {
     }
     const role = payload.role as SessionRole;
     if (!VALID_ROLES.includes(role)) return null;
-    const inactiveSupervisor = await prisma.supervisor.findFirst({
-      where: { active: false, OR: [{ id: payload.sub }, { email: payload.email }] },
-      select: { id: true },
-    });
+    const [inactiveSupervisor, staff] = await Promise.all([
+      prisma.supervisor.findFirst({
+        where: { active: false, OR: [{ id: payload.sub }, { email: payload.email }] },
+        select: { id: true },
+      }),
+      prisma.user.findUnique({ where: { id: payload.sub }, select: { role: true } }),
+    ]);
     if (inactiveSupervisor) return null;
+    if ((role === "TUTOR" || staff?.role === "TUTOR") && role !== staff?.role) return null;
     return {
       id: payload.sub,
       name: payload.name,
@@ -148,15 +158,23 @@ export async function requireAdmin(): Promise<SessionUser> {
  * `loginPath`; authenticated users without a matching role are sent home.
  */
 export async function requireRole(
-  roles: SessionRole[],
+  roles: readonly SessionRole[],
   loginPath = "/staff-panel/login"
 ): Promise<SessionUser> {
   const user = await getSession();
   if (!user) redirect(loginPath);
   if (!roles.includes(user.role)) {
-    redirect(user.role === "LECTURER" ? "/learn/author" : "/staff-panel");
+    redirect(isAuthorOnlyRole(user.role) ? learnAuthorUrl() : "/staff-panel");
   }
   return user;
+}
+
+export function learnAuthorUrl(): string {
+  return new URL(learnUrl("/author"), LEARN_URL).href;
+}
+
+export function requireCmsEditor() {
+  return requireRole(["ADMIN", "EDITOR"]);
 }
 
 /**
@@ -180,6 +198,7 @@ export async function resolveAuthorUserId(user: SessionUser): Promise<string> {
     select: { id: true },
   });
   if (existing) return existing.id;
+  if (user.role === "TUTOR") throw new Error("Tutor account not found.");
 
   // No User row yet — this is a supervisor logging in as a lecturer.
   // Create a matching User so the lesson FK is satisfied. The password hash

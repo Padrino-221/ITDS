@@ -20,6 +20,7 @@ import { learnUrl } from "@/lib/utils";
 
 const ROLE_LABELS: Record<SessionRole, string> = {
   LECTURER: "Lecturer",
+  TUTOR: "E-Learning Tutor",
   EDITOR: "Editor",
   ADMIN: "Administrator",
 };

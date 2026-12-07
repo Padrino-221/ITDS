@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/auth";
+import { requireCmsEditor } from "@/lib/auth";
 import { str, opt } from "@/lib/form-utils";
 
 function revalidateLeadership() {
@@ -17,7 +17,7 @@ function revalidateLeadership() {
 // ------------------------------------------------------------------
 
 export async function createTenure(formData: FormData) {
-  await requireAuth();
+  await requireCmsEditor();
   const year = str(formData, "year");
 
   if (!year) {
@@ -38,7 +38,7 @@ export async function createTenure(formData: FormData) {
 }
 
 export async function updateTenure(id: string, formData: FormData) {
-  await requireAuth();
+  await requireCmsEditor();
   const year = str(formData, "year");
 
   if (!year) {
@@ -60,7 +60,7 @@ export async function updateTenure(id: string, formData: FormData) {
 }
 
 export async function setCurrentTenure(id: string) {
-  await requireAuth();
+  await requireCmsEditor();
   if (!id) return;
 
   await prisma.academicYear.updateMany({ data: { active: false } });
@@ -70,7 +70,7 @@ export async function setCurrentTenure(id: string) {
 }
 
 export async function deleteTenure(id: string) {
-  await requireAuth();
+  await requireCmsEditor();
   if (!id) return;
 
   // Executives tied to this tenure are removed with it (onDelete: Cascade).
@@ -84,7 +84,7 @@ export async function deleteTenure(id: string) {
 // ------------------------------------------------------------------
 
 export async function upsertExecutive(formData: FormData) {
-  await requireAuth();
+  await requireCmsEditor();
   const id = str(formData, "id");
   const academicYearId = str(formData, "academicYearId");
   const name = str(formData, "name");
@@ -119,7 +119,7 @@ export async function upsertExecutive(formData: FormData) {
 }
 
 export async function deleteExecutive(id: string) {
-  await requireAuth();
+  await requireCmsEditor();
   if (!id) return;
 
   const exec = await prisma.studentExecutive.findUnique({
