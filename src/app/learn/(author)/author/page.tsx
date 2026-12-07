@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCircle2, FilePlus2, PenLine } from "lucide-react";
+import { CheckCircle2, FilePlus2, Key, PenLine } from "lucide-react";
 import { getMyLessons, LESSON_STATUS_LABEL, LESSON_STATUS_TONE } from "@/lib/learn";
 import { QueryToast } from "@/components/admin/QueryToast";
 import DeleteButton from "@/components/admin/DeleteButton";
@@ -34,6 +34,13 @@ export default async function AuthorDashboardPage() {
         >
           <FilePlus2 className="h-4 w-4" />
           New lesson
+        </Link>
+        <Link
+          href="/staff-panel/change-password"
+          className="inline-flex items-center gap-2 rounded-lg border border-forest-200 bg-white px-5 py-2.5 text-sm font-semibold text-forest-800 transition-all hover:border-forest-400"
+        >
+          <Key className="h-4 w-4" />
+          Change password
         </Link>
       </div>
 

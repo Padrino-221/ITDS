@@ -10,11 +10,13 @@ import {
   authenticate,
   createSession,
   destroySession,
+  getSession,
   hashPassword,
   requireAdmin,
   isAuthorOnlyRole,
   learnAuthorUrl,
   requireCmsEditor,
+  verifyPassword,
 } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
 import { removeUploadFile } from "@/lib/uploads";
@@ -79,6 +81,44 @@ export async function login(prev: { error?: string }, formData: FormData) {
 export async function logout() {
   await destroySession();
   redirect("/staff-panel/login");
+}
+
+// ------------------------------------------------------------------
+// Password change (any authenticated staff user, including tutors)
+// ------------------------------------------------------------------
+
+export async function changePassword(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect("/staff-panel/login");
+
+  const currentPassword = str(formData, "currentPassword");
+  const newPassword = str(formData, "newPassword");
+
+  if (!currentPassword || !newPassword) {
+    return { error: "Please fill in all fields." };
+  }
+  if (newPassword.length < 8) {
+    return { error: "New password must be at least 8 characters." };
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: session.id },
+    select: { passwordHash: true },
+  });
+  if (!user) redirect("/staff-panel/login");
+
+  const ok = await verifyPassword(currentPassword, user.passwordHash);
+  if (!ok) {
+    return { error: "Current password is incorrect." };
+  }
+
+  await prisma.user.update({
+    where: { id: session.id },
+    data: { passwordHash: await hashPassword(newPassword) },
+  });
+
+  revalidatePath("/staff-panel/change-password");
+  return { success: true };
 }
 
 // ------------------------------------------------------------------
