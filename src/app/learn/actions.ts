@@ -4,6 +4,8 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
+import { after } from "next/server";
+import { sendAppEmail } from "@/lib/email";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { authenticate, createSession, destroySession, requireRole, resolveAuthorUserId, isAuthorOnlyRole, LEARN_AUTHOR_ROLES } from "@/lib/auth";
@@ -868,13 +870,13 @@ export async function claimCertificate(
         },
       });
 
-      sendCertificateEmail(
+      after(() => sendCertificateEmail(
         learner.email,
         learner.name,
         subject.name,
         certificate.certificateNo,
         certificate.id
-      ).catch((err) => console.error("Failed to send certificate email:", err));
+      ).catch((err) => console.error("Failed to send certificate email:", err)));
 
       return { ok: true, id: certificate.id };
     } catch (err: unknown) {
@@ -902,7 +904,7 @@ function isUniqueConstraintError(err: unknown): boolean {
   );
 }
 
-/** Send a certificate-issued email via Resend (fire-and-forget). */
+/** Notify the learner after certificate issuance. */
 async function sendCertificateEmail(
   email: string,
   learnerName: string,
@@ -910,15 +912,9 @@ async function sendCertificateEmail(
   certificateNo: string,
   certificateId: string
 ) {
-  const resendKey = process.env.RESEND_API_KEY;
-  if (!resendKey) return;
-
-  const { Resend } = await import("resend");
-  const resend = new Resend(resendKey);
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://itdsuenr.com";
 
-  await resend.emails.send({
-    from: process.env.RESEND_EMAIL_FROM ?? "ITDS E-Learning <onboarding@resend.dev>",
+  await sendAppEmail({
     to: email,
     subject: `Your Certificate for ${subjectName} is Ready!`,
     html: `<div style="font-family:Arial,Helvetica,sans-serif;background-color:#f4f6fb;padding:32px 16px">

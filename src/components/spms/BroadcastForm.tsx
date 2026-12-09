@@ -37,6 +37,11 @@ export default function BroadcastForm({ lecturers }: { lecturers: Recipient[] })
       const result = await sendLecturersEmail(new FormData(e.currentTarget));
       if (result.error) {
         setError(result.error);
+        const acceptedIds = result.sentRecipientIds;
+        if (acceptedIds?.length) {
+          const accepted = new Set(acceptedIds);
+          setSelectedIds((current) => current.filter((id) => !accepted.has(id)));
+        }
       } else if (result.success) {
         setSentCount(result.sentCount ?? recipientCount);
         formRef.current?.reset();

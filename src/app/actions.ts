@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { Resend } from "resend";
+import { sendAppEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
 
 export type ActionState = { ok: boolean; message: string };
@@ -28,17 +28,11 @@ export async function subscribeNewsletter(
     create: { email },
   });
 
-  // Send a welcome email when Resend is configured. Failure to deliver the
-  // email never blocks the subscription itself.
-  const apiKey = process.env.RESEND_API_KEY;
-  if (apiKey) {
-    try {
-      const resend = new Resend(apiKey);
-      const { error } = await resend.emails.send({
-        from: process.env.RESEND_EMAIL_FROM ?? "ITDS Newsletter <onboarding@resend.dev>",
-        to: email,
-        subject: "Welcome to the ITDS Newsletter",
-        html: `<div style="font-family:Arial,Helvetica,sans-serif;background-color:#f4f6fb;padding:32px 16px">
+  try {
+    await sendAppEmail({
+      to: email,
+      subject: "Welcome to the ITDS Newsletter",
+      html: `<div style="font-family:Arial,Helvetica,sans-serif;background-color:#f4f6fb;padding:32px 16px">
   <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;border:1px solid #e2e7f0">
     <h1 style="margin:0 0 12px;font-size:20px;color:#0d2358">Welcome to the ITDS Newsletter!</h1>
     <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#5a6a8a">
@@ -51,13 +45,9 @@ export async function subscribeNewsletter(
     </p>
   </div>
 </div>`,
-      });
-      if (error) {
-        console.error("Failed to send newsletter welcome email:", error);
-      }
-    } catch (err) {
-      console.error("Failed to send newsletter welcome email:", err);
-    }
+    });
+  } catch (error) {
+    console.error("Failed to send newsletter welcome email:", error);
   }
 
   return { ok: true, message: "Thank you for subscribing to our newsletter!" };

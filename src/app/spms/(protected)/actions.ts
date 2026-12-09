@@ -1,6 +1,6 @@
 "use server";
 
-import { Resend } from "resend";
+import { createEmailSender, sendAppEmail } from "@/lib/email";
 import { z } from "zod";
 import { spmsEmailShortcuts } from "@/lib/spms-email-shortcuts";
 import type { DegreeLevel } from "@prisma/client";
@@ -300,16 +300,11 @@ export async function createSpmsUser(formData: FormData) {
     data: { name, email, passwordHash, role, slug: await uniqueSupervisorSlug(name) },
   });
 
-  // Send welcome email via Resend with credentials
-  const apiKey = process.env.RESEND_API_KEY;
-  if (apiKey) {
-    try {
-      const resend = new Resend(apiKey);
-      const { error } = await resend.emails.send({
-        from: process.env.RESEND_EMAIL_FROM ?? "ITDS SPMS <onboarding@resend.dev>",
-        to: email,
-        subject: "Your ITDS SPMS Account Has Been Created",
-        html: `<div style="font-family:Arial,Helvetica,sans-serif;background-color:#f4f6fb;padding:32px 16px">
+  try {
+    await sendAppEmail({
+      to: email,
+      subject: "Your ITDS SPMS Account Has Been Created",
+      html: `<div style="font-family:Arial,Helvetica,sans-serif;background-color:#f4f6fb;padding:32px 16px">
   <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;border:1px solid #e2e7f0">
     <h1 style="margin:0 0 12px;font-size:20px;color:#0d3b2e">Welcome to ITDS SPMS</h1>
     <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#5a6a8a">
@@ -331,13 +326,9 @@ export async function createSpmsUser(formData: FormData) {
     </p>
   </div>
 </div>`,
-      });
-      if (error) {
-        console.error("Failed to send SPMS welcome email:", error);
-      }
-    } catch (err) {
-      console.error("Failed to send SPMS welcome email:", err);
-    }
+    });
+  } catch (err) {
+    console.error("Failed to send SPMS welcome email:", err);
   }
 
   redirect(`/spms/users?created=1&tempPassword=${encodeURIComponent(password)}`);
@@ -504,19 +495,14 @@ export async function requestSpmsPasswordReset(email: string) {
     data: { supervisorId: supervisor.id, token, expiresAt },
   });
 
-  // Send the reset email via Resend
-  const apiKey = process.env.RESEND_API_KEY;
-  if (apiKey) {
-    try {
-      const resend = new Resend(apiKey);
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://itdsuenr.com";
-      const resetUrl = `${siteUrl}/spms/reset-password/${token}`;
+  try {
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://itdsuenr.com";
+    const resetUrl = `${siteUrl}/spms/reset-password/${token}`;
 
-      await resend.emails.send({
-        from: process.env.RESEND_EMAIL_FROM ?? "ITDS SPMS <onboarding@resend.dev>",
-        to: supervisor.email,
-        subject: "Reset Your SPMS Password",
-        html: `<div style="font-family:Arial,Helvetica,sans-serif;background-color:#f4f6fb;padding:32px 16px">
+    await sendAppEmail({
+      to: supervisor.email,
+      subject: "Reset Your SPMS Password",
+      html: `<div style="font-family:Arial,Helvetica,sans-serif;background-color:#f4f6fb;padding:32px 16px">
   <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;border:1px solid #e2e7f0">
     <h1 style="margin:0 0 12px;font-size:20px;color:#0d3b2e">Password Reset Request</h1>
     <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#5a6a8a">
@@ -532,10 +518,9 @@ export async function requestSpmsPasswordReset(email: string) {
     </p>
   </div>
 </div>`,
-      });
-    } catch (err) {
-      console.error("Failed to send SPMS password reset email:", err);
-    }
+    });
+  } catch (err) {
+    console.error("Failed to send SPMS password reset email:", err);
   }
 
   return { success: true };
@@ -634,7 +619,7 @@ const broadcastSchema = z.object({
 
 export async function sendLecturersEmail(
   formData: FormData
-): Promise<{ success?: boolean; sentCount?: number; error?: string }> {
+): Promise<{ success?: boolean; sentCount?: number; sentRecipientIds?: string[]; error?: string }> {
   const admin = await requireSpmsAdmin();
 
   const parsed = broadcastSchema.safeParse({
@@ -647,15 +632,10 @@ export async function sendLecturersEmail(
     return { error: parsed.error.issues[0]?.message ?? "Invalid subject or message." };
   }
 
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    return { error: "Email service is not configured (RESEND_API_KEY is missing)." };
-  }
-
   const recipientIds = [...new Set(parsed.data.recipientIds)];
   const lecturers = await prisma.supervisor.findMany({
     where: { id: { in: recipientIds }, role: "LECTURER", active: true },
-    select: { name: true, userTitle: true, email: true },
+    select: { id: true, name: true, userTitle: true, email: true },
   });
 
   if (lecturers.length !== recipientIds.length) {
@@ -663,7 +643,6 @@ export async function sendLecturersEmail(
   }
 
   const { subject, message } = parsed.data;
-  const from = process.env.RESEND_EMAIL_FROM ?? "ITDS SPMS <onboarding@resend.dev>";
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://itdsuenr.com";
   const shortcuts = spmsEmailShortcuts
     .filter(({ id }) => parsed.data.shortcuts.includes(id))
@@ -676,7 +655,6 @@ export async function sendLecturersEmail(
   const safeBody = escapeHtml(message).replaceAll("\n", "<br />");
   const safeSender = escapeHtml(admin.name);
 
-  const resend = new Resend(apiKey);
   const emails = lecturers.map((lecturer) => {
     const title = lecturer.userTitle?.trim();
     const displayName =
@@ -685,9 +663,8 @@ export async function sendLecturersEmail(
         : lecturer.name;
 
     return {
-      from,
+      recipientId: lecturer.id,
       to: lecturer.email,
-      replyTo: admin.email,
       subject,
       text: `Hello ${displayName},\n\n${message}\n\n— ${admin.name} (ITDS SPMS)${textShortcuts ? `\n\n${textShortcuts}` : ""}`,
       html: `<div style="font-family:Arial,Helvetica,sans-serif;background-color:#f4f6fb;padding:32px 16px">
@@ -705,18 +682,26 @@ export async function sendLecturersEmail(
     };
   });
 
+  const sender = createEmailSender();
+  if (!sender) return { error: "The Amazon SES email service is not configured." };
+
+  const sentRecipientIds: string[] = [];
   try {
-    for (let i = 0; i < emails.length; i += 100) {
-      const { error } = await resend.batch.send(emails.slice(i, i + 100));
-      if (error) {
-        console.error("Failed to send SPMS lecturer broadcast:", error);
-        return { error: "Failed to send emails. Please check your Resend configuration and try again." };
-      }
+    for (const { recipientId, ...email } of emails) {
+      await sender.sendMail(email);
+      sentRecipientIds.push(recipientId);
     }
   } catch (error) {
     console.error("Failed to send SPMS lecturer broadcast:", error);
-    return { error: "Failed to send emails. Please try again later." };
+    return {
+      sentRecipientIds,
+      error: sentRecipientIds.length
+        ? `SES accepted ${sentRecipientIds.length} of ${emails.length} messages before sending stopped. The remaining recipients are still selected.`
+        : "The email could not be sent through Amazon SES. Please try again.",
+    };
+  } finally {
+    sender.close();
   }
 
-  return { success: true, sentCount: emails.length };
+  return { success: true, sentCount: sentRecipientIds.length };
 }
