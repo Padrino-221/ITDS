@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { sendAppEmail } from "@/lib/email";
+import { renderItdsEmail } from "@/lib/email-template";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { authenticate, createSession, destroySession, requireRole, resolveAuthorUserId, isAuthorOnlyRole, LEARN_AUTHOR_ROLES } from "@/lib/auth";
@@ -917,26 +918,16 @@ async function sendCertificateEmail(
   await sendAppEmail({
     to: email,
     subject: `Your Certificate for ${subjectName} is Ready!`,
-    html: `<div style="font-family:Arial,Helvetica,sans-serif;background-color:#f4f6fb;padding:32px 16px">
-  <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;border:1px solid #e2e7f0">
-    <h1 style="margin:0 0 12px;font-size:20px;color:#0d3b2e">Certificate Issued!</h1>
-    <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#5a6a8a">
-      Congratulations, ${learnerName}! Your certificate for <strong>${subjectName}</strong> has been issued.
-    </p>
-    <div style="background:#f9fafb;border-radius:8px;padding:16px;margin-bottom:16px;border:1px solid #e5e7eb">
-      <p style="margin:0 0 4px;font-size:12px;color:#6b7280;text-transform:uppercase;font-weight:600">Certificate Number</p>
-      <p style="margin:0;font-size:14px;color:#1a1a2e;font-family:monospace">${certificateNo}</p>
-    </div>
-      <a href="${siteUrl}/learn/certificate/${certificateId}" style="display:inline-block;background-color:#0d3b2e;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600">View Your Certificate</a>
-      <p style="margin:16px 0 0;font-size:12px;line-height:1.5;color:#5a6a8a">
-        Employers can verify this certificate anytime at
-        ${siteUrl}/learn/verify?no=${certificateNo}
-      </p>
-      <p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#9aa7c2">
-        This certificate was issued by the Department of Information Technology and Decision Sciences, UENR.
-      </p>
-  </div>
-</div>`,
+    ...renderItdsEmail({
+      section: "E-Learning",
+      title: "Your certificate is ready",
+      paragraphs: [`Congratulations, ${learnerName}! You’ve earned your certificate for ${subjectName}.`],
+      details: [{ label: "Certificate number", value: certificateNo }],
+      actions: [
+        { label: "View your certificate", url: `${siteUrl}/learn/certificate/${encodeURIComponent(certificateId)}` },
+        { label: "Verify certificate", url: `${siteUrl}/learn/verify?no=${encodeURIComponent(certificateNo)}` },
+      ],
+    }),
   });
 }
 

@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { sendAppEmail } from "@/lib/email";
+import { renderItdsEmail } from "@/lib/email-template";
 import { prisma } from "@/lib/prisma";
 
 export type ActionState = { ok: boolean; message: string };
@@ -32,19 +33,13 @@ export async function subscribeNewsletter(
     await sendAppEmail({
       to: email,
       subject: "Welcome to the ITDS Newsletter",
-      html: `<div style="font-family:Arial,Helvetica,sans-serif;background-color:#f4f6fb;padding:32px 16px">
-  <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;border:1px solid #e2e7f0">
-    <h1 style="margin:0 0 12px;font-size:20px;color:#0d2358">Welcome to the ITDS Newsletter!</h1>
-    <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#5a6a8a">
-      Thank you for subscribing. You will receive the latest news, research
-      breakthroughs, and opportunities from the Department of Information
-      Technology and Decision Sciences at UENR.
-    </p>
-    <p style="margin:0;font-size:12px;line-height:1.5;color:#9aa7c2">
-      If you received this email by mistake, you can simply ignore it.
-    </p>
-  </div>
-</div>`,
+      ...renderItdsEmail({
+        section: "ITDS Newsletter",
+        title: "Welcome to the ITDS newsletter",
+        paragraphs: ["Thank you for subscribing. You’ll receive department news, research updates, and opportunities from ITDS at UENR."],
+        actions: [{ label: "Explore ITDS", url: process.env.NEXT_PUBLIC_SITE_URL || "https://itdsuenr.com" }],
+        note: "You can ignore this email if you didn’t subscribe.",
+      }),
     });
   } catch (error) {
     console.error("Failed to send newsletter welcome email:", error);

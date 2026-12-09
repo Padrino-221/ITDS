@@ -1,6 +1,7 @@
 "use server";
 
 import { createEmailSender, sendAppEmail } from "@/lib/email";
+import { renderItdsEmail } from "@/lib/email-template";
 import { z } from "zod";
 import { spmsEmailShortcuts } from "@/lib/spms-email-shortcuts";
 import type { DegreeLevel } from "@prisma/client";
@@ -304,28 +305,14 @@ export async function createSpmsUser(formData: FormData) {
     await sendAppEmail({
       to: email,
       subject: "Your ITDS SPMS Account Has Been Created",
-      html: `<div style="font-family:Arial,Helvetica,sans-serif;background-color:#f4f6fb;padding:32px 16px">
-  <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;border:1px solid #e2e7f0">
-    <h1 style="margin:0 0 12px;font-size:20px;color:#0d3b2e">Welcome to ITDS SPMS</h1>
-    <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#5a6a8a">
-      An account has been created for you on the <strong>Student Project Management System</strong>.
-      Below are your login credentials:
-    </p>
-    <div style="background:#f9fafb;border-radius:8px;padding:16px;margin-bottom:16px;border:1px solid #e5e7eb">
-      <p style="margin:0 0 4px;font-size:12px;color:#6b7280;text-transform:uppercase;font-weight:600">Email</p>
-      <p style="margin:0 0 12px;font-size:14px;color:#1a1a2e;font-family:monospace">${email}</p>
-      <p style="margin:0 0 4px;font-size:12px;color:#6b7280;text-transform:uppercase;font-weight:600">Password</p>
-      <p style="margin:0;font-size:14px;color:#1a1a2e;font-family:monospace">${password}</p>
-    </div>
-    <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#5a6a8a">
-      <strong>Important:</strong> Please change your password after your first login for security.
-    </p>
-    <a href="${process.env.NEXT_PUBLIC_SITE_URL ?? "https://itdsuenr.com"}/spms/login" style="display:inline-block;background-color:#0d3b2e;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600">Sign In to SPMS</a>
-    <p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#9aa7c2">
-      If you received this email by mistake, please ignore it or contact the department administrator.
-    </p>
-  </div>
-</div>`,
+      ...renderItdsEmail({
+        section: "Student Project Management System",
+        title: "Your SPMS account is ready",
+        paragraphs: [`Hello ${name}, your account has been created. Use the details below to sign in.`],
+        details: [{ label: "Email", value: email }, { label: "Temporary password", value: password }],
+        actions: [{ label: "Sign in to SPMS", url: `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://itdsuenr.com"}/spms/login` }],
+        note: "Change your password after your first sign-in.",
+      }),
     });
   } catch (err) {
     console.error("Failed to send SPMS welcome email:", err);
@@ -502,22 +489,13 @@ export async function requestSpmsPasswordReset(email: string) {
     await sendAppEmail({
       to: supervisor.email,
       subject: "Reset Your SPMS Password",
-      html: `<div style="font-family:Arial,Helvetica,sans-serif;background-color:#f4f6fb;padding:32px 16px">
-  <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;border:1px solid #e2e7f0">
-    <h1 style="margin:0 0 12px;font-size:20px;color:#0d3b2e">Password Reset Request</h1>
-    <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#5a6a8a">
-      Hi ${supervisor.name}, we received a request to reset your password for the <strong>Student Project Management System</strong>.
-    </p>
-    <a href="${resetUrl}" style="display:inline-block;background-color:#0d3b2e;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600">Reset Password</a>
-    <p style="margin:16px 0 0;font-size:14px;line-height:1.6;color:#5a6a8a">
-      This link will expire in <strong>1 hour</strong>. If you didn&apos;t request a password reset, you can safely ignore this email.
-    </p>
-    <p style="margin:16px 0 0;font-size:12px;line-height:1.5;color:#9aa7c2">
-      If the button doesn&apos;t work, copy and paste this URL into your browser:<br/>
-      <span style="word-break:break-all;color:#6b7280">${resetUrl}</span>
-    </p>
-  </div>
-</div>`,
+      ...renderItdsEmail({
+        section: "Student Project Management System",
+        title: "Reset your SPMS password",
+        paragraphs: [`Hello ${supervisor.name}, we received a request to reset your SPMS password.`],
+        actions: [{ label: "Reset password", url: resetUrl }],
+        note: "This link expires in one hour. If you didn’t request a password reset, you can ignore this email.",
+      }),
     });
   } catch (err) {
     console.error("Failed to send SPMS password reset email:", err);
@@ -601,15 +579,6 @@ export async function changeSpmsPassword(
 // Broadcast email to all active lecturers
 // ---------------------------------------------------------------------------
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
 const broadcastSchema = z.object({
   shortcuts: z.array(z.enum(spmsEmailShortcuts.map(({ id }) => id))).max(spmsEmailShortcuts.length),
   recipientIds: z.array(z.string().min(1).max(128)).min(1, "Select at least one lecturer."),
@@ -647,14 +616,6 @@ export async function sendLecturersEmail(
   const shortcuts = spmsEmailShortcuts
     .filter(({ id }) => parsed.data.shortcuts.includes(id))
     .map(({ label, path }) => ({ label, url: new URL(path, siteUrl).href }));
-  const textShortcuts = shortcuts.map(({ label, url }) => `${label}: ${url}`).join("\n");
-  const htmlShortcuts = shortcuts.map(({ label, url }) =>
-    `<a href="${escapeHtml(url)}" style="display:inline-block;margin:0 8px 8px 0;background-color:#0d3b2e;color:#ffffff;padding:11px 22px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600">${escapeHtml(label)}</a>`
-  ).join("");
-  const safeSubject = escapeHtml(subject);
-  const safeBody = escapeHtml(message).replaceAll("\n", "<br />");
-  const safeSender = escapeHtml(admin.name);
-
   const emails = lecturers.map((lecturer) => {
     const title = lecturer.userTitle?.trim();
     const displayName =
@@ -666,19 +627,12 @@ export async function sendLecturersEmail(
       recipientId: lecturer.id,
       to: lecturer.email,
       subject,
-      text: `Hello ${displayName},\n\n${message}\n\n— ${admin.name} (ITDS SPMS)${textShortcuts ? `\n\n${textShortcuts}` : ""}`,
-      html: `<div style="font-family:Arial,Helvetica,sans-serif;background-color:#f4f6fb;padding:32px 16px">
-  <div style="max-width:540px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;border:1px solid #e2e7f0">
-    <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#b48327">ITDS SPMS Announcement</p>
-    <h1 style="margin:0 0 16px;font-size:20px;color:#0d3b2e">${safeSubject}</h1>
-    <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#1a1a2e">Hello ${escapeHtml(displayName)},</p>
-    <div style="margin:0 0 24px;font-size:14px;line-height:1.7;color:#374151">${safeBody}</div>
-    ${htmlShortcuts}
-    <p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#6b7280">
-      Sent by ${safeSender} via the ITDS Student Project Management System. You can reply directly to this email.
-    </p>
-  </div>
-</div>`,
+      ...renderItdsEmail({
+        section: "SPMS announcement",
+        title: subject,
+        paragraphs: [`Hello ${displayName},`, message, `Sent by ${admin.name} via ITDS SPMS.`],
+        actions: shortcuts,
+      }),
     };
   });
 
