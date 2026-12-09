@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   BookOpen,
   ClipboardList,
+  FileText,
   FolderOpen,
   KeyRound,
   Mail,
@@ -30,6 +31,7 @@ const lecturerItems = [
   { href: "/spms/projects", label: "My Projects", icon: FolderOpen },
   { href: "/spms/projects/new", label: "Upload New Project", icon: Plus },
   { href: "/spms/profile", label: "My Profile", icon: User },
+  { href: "/spms/manual", label: "User Manual", icon: FileText },
 ];
 
 const adminItems = [
