@@ -79,9 +79,9 @@ export default async function TeamSection() {
                   </div>
                 </div>
 
-                {/* Bio excerpt */}
-                <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-soft">
-                  {lecturer.bio?.substring(0, 100) || lecturer.title}
+                {/* Academic title */}
+                <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                  {lecturer.title}
                 </p>
 
                 {/* CTA */}
